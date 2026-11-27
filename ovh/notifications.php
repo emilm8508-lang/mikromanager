@@ -35,15 +35,38 @@ function alerts_process(PDO $pdo, string $tenant, array $events): void {
             if ($ev_count < (int)$rule['min_count']) continue;
 
             // Cooldown check — do not re-fire same rule for same tenant within window.
+            // 3.94.8: a SOC alert has its own cooldown (its rule and device), not the whole rule's: with one rule
+            // for "soc_alert" and a client opening an alert every few minutes, the rule stayed in cooldown and a
+            // new, different alert (a failed login from the internet on a router) never reached anyone.
+            // A burst is still capped: at most ALERTS_SOC_HOURLY_CAP notifications per rule and tenant an hour.
             $cooldown = (int)$rule['cooldown_sec'];
             if ($cooldown > 0) {
-                $stmt = $pdo->prepare(
-                    'SELECT COUNT(*) FROM alert_history
-                     WHERE tenant = ? AND matched_rule_id = ?
-                       AND triggered_at > DATE_SUB(NOW(), INTERVAL ? SECOND)'
-                );
-                $stmt->execute([$tenant, $rule['id'], $cooldown]);
-                if ((int)$stmt->fetchColumn() > 0) continue;
+                $key = alerts_event_key($event);
+                if ($key === null) {
+                    $stmt = $pdo->prepare(
+                        'SELECT COUNT(*) FROM alert_history
+                         WHERE tenant = ? AND matched_rule_id = ?
+                           AND triggered_at > DATE_SUB(NOW(), INTERVAL ? SECOND)'
+                    );
+                    $stmt->execute([$tenant, $rule['id'], $cooldown]);
+                    if ((int)$stmt->fetchColumn() > 0) continue;
+                } else {
+                    $stmt = $pdo->prepare(
+                        'SELECT COUNT(*) FROM alert_history
+                         WHERE tenant = ? AND matched_rule_id = ?
+                           AND triggered_at > DATE_SUB(NOW(), INTERVAL ? SECOND)
+                           AND event_data LIKE ? AND event_data LIKE ?'
+                    );
+                    $stmt->execute([$tenant, $rule['id'], $cooldown, $key[0], $key[1]]);
+                    if ((int)$stmt->fetchColumn() > 0) continue;
+                    $stmt = $pdo->prepare(
+                        'SELECT COUNT(*) FROM alert_history
+                         WHERE tenant = ? AND matched_rule_id = ?
+                           AND triggered_at > DATE_SUB(NOW(), INTERVAL 3600 SECOND)'
+                    );
+                    $stmt->execute([$tenant, $rule['id']]);
+                    if ((int)$stmt->fetchColumn() >= ALERTS_SOC_HOURLY_CAP) continue;
+                }
             }
 
             $channel_ids = json_decode($rule['channel_ids'] ?? '[]', true);
@@ -82,6 +105,26 @@ function alerts_process(PDO $pdo, string $tenant, array $events): void {
            )'
     );
     $stmt->execute([$tenant, $tenant]);
+}
+
+
+const ALERTS_SOC_HOURLY_CAP = 20;
+
+
+/**
+ * 3.94.8: what one notification is about, for its cooldown - two LIKE patterns over alert_history.event_data (the
+ * event as json_encode wrote it), or null for the event types whose cooldown stays per rule. A SOC alert: its rule
+ * and its device. No schema change: event_data already holds both, written by the same json_encode.
+ */
+function alerts_event_key(array $event): ?array {
+    if (($event['type'] ?? '') !== 'soc_alert') return null;
+    $like = static function (string $s): string {
+        return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $s) . '%';
+    };
+    return [
+        $like('"rule":' . json_encode((string)($event['rule'] ?? ''))),
+        $like('"device_name":' . json_encode((string)($event['device_name'] ?? ''))),
+    ];
 }
 
 

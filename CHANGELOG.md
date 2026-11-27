@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.8 — 2026-11-27
+- SOC alerts: a new alert reaches Central's list and the notifications even when the client already has hundreds of open alerts.
+  - Seen in production: the agent opened "Failed login from outside the management network" (medium) for an edge router. It showed in the router's risk, but not in Central's alert list or in the MCP `client_alerts`. No notification came either.
+  - Central's list: the agent sends the 80 worst open alerts, and with hundreds of open high alerts a new medium one never got in. Now the alerts opened in the last 48 hours are sent as well, up to 40 more, whatever their rank.
+  - Notifications (`ovh/notifications.php`): the cooldown of a notification rule counted for the whole rule and tenant. With one rule for `soc_alert`, any alert in the previous hour silenced every other new alert of that client. Now a SOC alert has its own cooldown (its rule and device, matched in `alert_history.event_data`, no schema change), with a cap of 20 notifications per rule and tenant an hour. Other event types keep the cooldown per rule.
+  - `routerlog.login_failed_outside` is now high instead of medium: it means the router's management answers the internet. A notification rule with `min_count` 3 (high and above) now includes it.
+- Tests: `test_soc_public.py` (a fresh medium alert beside 85 high ones, the 48-hour window, the cap of 40, no duplicates); the router log test expects high. All 308 pass. The PHP change was not run here (no PHP on this machine) and needs `notifications.php` deployed to Central.
+
 ## 3.94.7 — 2026-11-26
 - Hardening: the check "management from the WAN restricted" (`mikrotik.wan_management_restricted`) now notices a router whose input chain never drops.
   - Seen in production: the check passed on an edge router whose Winbox answered the internet (failed logins for `admin` from several public addresses). It only looked for an explicit "accept from WAN" rule, and a chain with no drop accepts everything by RouterOS's default.

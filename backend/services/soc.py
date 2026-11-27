@@ -44,6 +44,11 @@ _QUIET_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "
 KEEP_DAYS = 90           # closed alerts and false positives are kept this long after their last occurrence
 LOG_MAX = 60
 PUBLIC_MAX = 80          # open alerts in the summary for Central
+# 3.94.8: plus the open alerts first seen in the last PUBLIC_RECENT_HOURS, whatever their rank (at most PUBLIC_RECENT_MAX more). A client
+# with hundreds of open high alerts never had a new medium one among the 80 worst - seen: a failed login from the internet on an edge
+# router existed on the agent and in the router's risk, but Central's alert list (and the MCP client_alerts) never showed it.
+PUBLIC_RECENT_HOURS = 48
+PUBLIC_RECENT_MAX = 40
 _TEXT_MAX = 300
 
 # event type -> (family, kind, category, severity, MITRE ATT&CK technique, English title)
@@ -554,12 +559,17 @@ def stats(now: Optional[datetime] = None) -> dict:
 
 def public_summary() -> dict:
     """What Central gets (plaintext metadata of the snapshot): the numbers and the open alerts, worst first, with a title, a device name and the
-    few evidence fields an analyst needs - no internal address, no log text. Cut to PUBLIC_MAX."""
+    few evidence fields an analyst needs - no internal address, no log text. Cut to PUBLIC_MAX, plus up to PUBLIC_RECENT_MAX alerts opened in
+    the last PUBLIC_RECENT_HOURS that did not make the cut (3.94.8)."""
     now = _now()
     try:
         st = stats(now)
         with SessionLocal() as db:
             rows = db.execute(select(SocAlert).where(SocAlert.status.in_(OPEN)).order_by(SocAlert.rank.desc(), SocAlert.last_seen.desc()).limit(PUBLIC_MAX)).scalars().all()
+            seen = {a.id for a in rows}
+            recent = db.execute(select(SocAlert).where(SocAlert.status.in_(OPEN), SocAlert.first_seen >= now - timedelta(hours=PUBLIC_RECENT_HOURS))
+                                .order_by(SocAlert.first_seen.desc()).limit(PUBLIC_MAX + PUBLIC_RECENT_MAX)).scalars().all()
+            rows = list(rows) + [a for a in recent if a.id not in seen][:PUBLIC_RECENT_MAX]
         alerts = []
         for a in rows:
             r = _row(a, full=False)

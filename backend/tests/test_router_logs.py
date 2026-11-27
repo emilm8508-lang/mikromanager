@@ -113,7 +113,7 @@ class Rules(unittest.TestCase):
             self.line(f"login failure for user admin from {ip} via winbox", device="R2", ip="192.168.2.1", dt=i * 86400)
         self.assertEqual(self.alerts("routerlog.login_failed"), [])
         a = self.alerts("routerlog.login_failed_outside")
-        self.assertEqual((len(a), a[0].severity, a[0].mitre, a[0].count), (1, "medium", "T1110", 4))
+        self.assertEqual((len(a), a[0].severity, a[0].mitre, a[0].count), (1, "high", "T1110", 4))
         d = json.loads(a[0].detail)
         self.assertEqual((len(d["sources"]), d["users"], d["exposed_services"]), (4, ["admin"], ["winbox"]))
 

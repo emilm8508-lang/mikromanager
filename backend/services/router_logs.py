@@ -4,7 +4,8 @@ log read over the RouterOS API by services/resource_monitor.py), plus whether ea
 
 Rules (each an alert of the router, merged while it repeats - one alert with a count, the latest line as a sample, the sources and users):
   login_failed      5 failed logins within 10 min (any service); 20+ or any from outside the management networks: high      T1110
-  login_failed_outside  fewer than that, but from outside the management networks: one alert per router, counting     medium T1110
+  login_failed_outside  fewer than that, but from outside the management networks: one alert per router, counting     high   T1110
+                    (3.94.8: high - the router's management answers the internet; medium never made Central's list of the worst alerts)
   login_outside     a successful login from outside the management networks (a public address)                        high   T1078
   login_new_source  a successful login of a user from an address it has not used on this router in 90 days           medium T1078
   config_change     "added / changed / removed by" - who, from where, what (one alert per router, counting)           low
@@ -342,7 +343,7 @@ def handle(*, device: str, device_ip: str, message: str, app: Optional[str] = No
             # into one alert per router; that the service answers the internet at all is the finding.
             b = _bump("login_failed_outside", device, "", p, message, at)
             svc = ", ".join(sorted(b["services"])) or "router"
-            raise_("login_failed_outside", f"Failed login from outside the management network ({svc})", "medium", "auth", "", b, "T1110",
+            raise_("login_failed_outside", f"Failed login from outside the management network ({svc})", "high", "auth", "", b, "T1110",
                    {"from_outside": True, "exposed_services": sorted(b["services"])})
     elif k == "login_ok" and p.get("user"):
         logins = _loaded_logins()
