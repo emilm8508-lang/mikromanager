@@ -12,6 +12,9 @@ Rules (each an alert of the router, merged while it repeats - one alert with a c
   reboot            a restart; after a power loss (no proper shutdown) medium; a power supply failing high
   ipsec_from_outside IKE negotiations failing from internet addresses (10 within an hour): the sources with their owner;
                     a known internet scanner (Shodan, Censys, Shadowserver, Palo Alto Xpanse ...) is "scanner", severity info T1595
+  ipsec_exposed     3.94.9: the router answers IKE to the internet - 5 failed negotiations from 3 or more internet addresses within
+                    24 h, one alert per router (low; info when every source is a known scanner). Seen in production: an edge router
+                    logged 1-3 a hour from scanners and cloud hosts, never 10 in an hour, never an alert                          T1595
   winbox_denied     5 refused management connections within 10 min, the sources with their owner                         T1595
   tls_failed        "ssl: no common ciphers" carries no address: matched with this agent's own connections to the router
                     (seen in production: the agent's api-ssl tries, once an hour - fixed in 3.61, see mikrotik_client) and
@@ -50,6 +53,9 @@ SCANNER_NAMES = re.compile(r"censys|shodan|shadowserver|palo alto|expanse|binary
                            r"criminal ?ip|driftnet|recyber|cyble|bitsight|rapid7|project sonar|alpha strike|netsystemsresearch|ipip\.net", re.I)
 
 _windows: Dict[Tuple[str, str], Deque[float]] = defaultdict(deque)
+# 3.94.9: per router, the failed IKE negotiations from the internet of the last 24 h: (time, source, scanner, local address, local port)
+IKE_EXPOSED_MIN, IKE_EXPOSED_SOURCES, IKE_EXPOSED_WINDOW = 5, 3, 86400
+_ike_day: Dict[str, Deque[tuple]] = defaultdict(deque)
 _agg: Dict[Tuple[str, str, str], dict] = {}
 _seen_lines: Dict[Tuple[str, str], float] = {}
 _owner_cache: Dict[str, dict] = {}
@@ -383,6 +389,20 @@ def handle(*, device: str, device_ip: str, message: str, app: Optional[str] = No
                 raise_("ipsec_from_outside", "IPsec negotiations from known scanners" if scanner else "IPsec negotiations from outside",
                        "info" if scanner else ("medium" if n >= 50 else "low"), "network", key, a, "T1595",
                        {"in_hour": n, "scanner": scanner, "local_address": p.get("dst_ip")})
+            # 3.94.9: slower than 10 an hour, but many internet addresses over a day - the router answers IKE to the internet
+            q = _ike_day[device_ip]
+            while q and now - q[0][0] > IKE_EXPOSED_WINDOW:
+                q.popleft()
+            q.append((now, p["src_ip"], scanner, p.get("dst_ip"), p.get("dst_port")))
+            srcs = {x[1] for x in q}
+            if len(q) >= IKE_EXPOSED_MIN and len(srcs) >= IKE_EXPOSED_SOURCES:
+                b = _bump("ipsec_exposed", device, "", p, message, at)
+                only_scanners = all(x[2] for x in q)
+                raise_("ipsec_exposed", "The router answers IPsec (IKE) from the internet", "info" if only_scanners else "low", "network", "", b, "T1595",
+                       {"in_24h": len(q), "sources_24h": len(srcs), "only_scanners": only_scanners,
+                        "local_addresses": sorted({x[3] for x in q if x[3]}), "local_ports": sorted({x[4] for x in q if x[4]}),
+                        "advice": "Allow UDP 500/4500 (and ipsec-esp) on the input chain only from the site-to-site peers (an address list); "
+                                  "if this router has no IPsec, drop them. Remote users: WireGuard, or IKEv2 with certificates."})
     elif k == "winbox_denied":
         a = _bump("winbox_denied", device, "", p, message, at)
         n = _hit(("winbox_denied", device_ip), 600, now)

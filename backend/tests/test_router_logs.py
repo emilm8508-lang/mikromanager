@@ -58,7 +58,7 @@ class Rules(unittest.TestCase):
         router_logs._LOGINS_PATH = os.path.join(tmp, "logins.json")
         router_logs._OWNER_PATH = os.path.join(tmp, "owners.json")
         router_logs._LOGGING_PATH = os.path.join(tmp, "logging.json")
-        for x in (router_logs._windows, router_logs._agg, router_logs._seen_lines, router_logs._owner_cache, router_logs._logins):
+        for x in (router_logs._windows, router_logs._agg, router_logs._seen_lines, router_logs._owner_cache, router_logs._logins, router_logs._ike_day):
             x.clear()
         router_logs._logins_loaded[0] = False
         router_logs._owner_queue = None
@@ -162,6 +162,31 @@ class Rules(unittest.TestCase):
         a = self.alerts("routerlog.ipsec_from_outside")
         self.assertEqual((len(a), a[0].severity), (1, "low"))
         self.assertFalse(json.loads(a[0].detail)["scanner"])
+
+    def test_slow_ipsec_from_many_internet_addresses_is_an_exposure(self):
+        """3.94.9, an edge router: 1-3 failed phase 1 an hour from scanners and cloud hosts - never 10 in an hour, never an alert."""
+        srcs = ["66.132.160.5", "45.88.1.7", "147.185.132.66", "45.88.2.9", "66.132.161.77", "45.88.3.8"]
+        for i, ip in enumerate(srcs):
+            self.line(IPSEC.replace("66.132.159.71", ip).replace("192.168.0.2[500]", "80.54.0.2[4500]" if i % 2 else "80.54.0.2[500]"),
+                      device="EDGE", ip="192.168.9.1", dt=i * 2700)
+        self.assertEqual(self.alerts("routerlog.ipsec_from_outside"), [])
+        a = self.alerts("routerlog.ipsec_exposed")
+        self.assertEqual((len(a), a[0].severity, a[0].mitre, a[0].count), (1, "low", "T1595", 2), "from the 5th line on, one alert")
+        d = json.loads(a[0].detail)
+        self.assertEqual((d["in_24h"], d["sources_24h"], d["local_ports"], d["local_addresses"], d["only_scanners"]),
+                         (6, 6, [500, 4500], ["80.54.0.2"], False))
+
+    def test_ipsec_exposure_needs_several_sources_within_a_day(self):
+        for i in range(8):                                  # one peer failing again and again: a broken tunnel, not an exposure
+            self.line(IPSEC.replace("66.132.159.71", "66.132.160.5"), device="EDGE", ip="192.168.9.1", dt=i * 600)
+        for i, ip in enumerate(["45.88.1.7", "45.88.2.9", "45.88.3.8", "66.132.161.77"]):   # one a day: never 5 within 24 h
+            self.line(IPSEC.replace("66.132.159.71", ip), device="EDGE2", ip="192.168.9.2", dt=i * 90000)
+        self.assertEqual(self.alerts("routerlog.ipsec_exposed"), [])
+
+    def test_ipsec_exposure_from_known_scanners_only_is_info(self):
+        for i, ip in enumerate(["147.185.132.10", "198.235.24.34", "205.210.31.95", "147.185.132.66", "205.210.31.12"]):
+            self.line(IPSEC.replace("66.132.159.71", ip), device="EDGE", ip="192.168.9.1", dt=i * 3000)
+        self.assertEqual([x.severity for x in self.alerts("routerlog.ipsec_exposed")], ["info"])
 
     def test_tls_failure_traced_to_this_agent(self):
         """mcprojekt AP1-AP3, R2-S1..S3: ~500 "ssl: no common ciphers" each - the agent's own hourly api-ssl try."""

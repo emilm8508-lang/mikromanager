@@ -2,6 +2,13 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.9 — 2026-11-29
+- Router logs: new rule `routerlog.ipsec_exposed` (low, T1595): the router answers IPsec (IKE) to the internet.
+  - Seen in production: an edge router logged "phase1 negotiation failed" 1-3 times an hour from internet scanners and cloud hosts (32 lines in 48 hours). `routerlog.ipsec_from_outside` needs 10 in an hour, so there was never an alert.
+  - It fires at 5 failed negotiations from 3 or more internet addresses within 24 hours, one alert per router that keeps counting. It is info when every source is a known scanner. One peer failing again and again (a broken tunnel) is not an exposure.
+  - The detail gives the attempts and sources of the last 24 hours, the router's local addresses and ports (500 / 4500) and the advice: allow UDP 500/4500 only from the site-to-site peers, or drop them if the router has no IPsec.
+- Tests: `test_router_logs.py` (a slow exposure from 6 addresses, one peer or one a day is not one, scanners only is info). All 311 pass.
+
 ## 3.94.8 — 2026-11-27
 - SOC alerts: a new alert reaches Central's list and the notifications even when the client already has hundreds of open alerts.
   - Seen in production: the agent opened "Failed login from outside the management network" (medium) for an edge router. It showed in the router's risk, but not in Central's alert list or in the MCP `client_alerts`. No notification came either.
