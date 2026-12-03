@@ -25,16 +25,28 @@ function EditDeviceModal({ device, onClose }: { device: Device; onClose: () => v
   const [owner, setOwner] = useState(device.owner ?? '')
   const [criticality, setCriticality] = useState(device.criticality ?? '')
   const [drpExclude, setDrpExclude] = useState(device.drp_exclude ?? false)
+  // the credential the agent logs in with (the API, SSH for the configuration export, REST); before, it could only be chosen when adding a device
+  const { data: creds = [] } = useQuery({ queryKey: ['credentials'], queryFn: credentialsApi.list })
+  const [credentialId, setCredentialId] = useState(device.credential_id != null ? String(device.credential_id) : '')
 
   const save = useMutation({
     mutationFn: () => devicesApi.update(device.id, {
       owner: owner || undefined, criticality: criticality || undefined, drp_exclude: drpExclude,
+      credential_id: credentialId ? Number(credentialId) : undefined,
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['devices'] }); onClose() },
   })
 
   return (
     <form onSubmit={e => { e.preventDefault(); save.mutate() }} className="space-y-4">
+      <div>
+        <label className="text-xs font-medium text-slate-600 block mb-1">{t('nav.credentials')}</label>
+        <select className="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900"
+          value={credentialId} onChange={e => setCredentialId(e.target.value)}>
+          {!credentialId && <option value="">{t('devices.noCredsOption')}</option>}
+          {creds.map(c => <option key={c.id} value={c.id}>{c.name} ({c.username})</option>)}
+        </select>
+      </div>
       <Input label={t('devices.ownerLabel')} value={owner} onChange={e => setOwner(e.target.value)} placeholder={t('devices.ownerPlaceholder') as string} />
       <div>
         <label className="text-xs font-medium text-slate-600 block mb-1">{t('devices.criticalityLabel')}</label>

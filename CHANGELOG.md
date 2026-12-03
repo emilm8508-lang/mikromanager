@@ -2,6 +2,10 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.10 — 2026-12-03
+- Devices: the edit dialog of a device (the pencil on the Devices page) can change the credential the agent logs in with. Before, it could only be chosen when the device was added, so a router added with a wrong account could not be fixed in the UI (seen in production: the configuration export failed with "Authentication failed" and the router's log was not read). The API (`PUT /api/devices/{id}` with `credential_id`) already accepted it.
+- Checked with `tsc -b`; not tried in a browser.
+
 ## 3.94.9 — 2026-11-29
 - Router logs: new rule `routerlog.ipsec_exposed` (low, T1595): the router answers IPsec (IKE) to the internet.
   - Seen in production: an edge router logged "phase1 negotiation failed" 1-3 times an hour from internet scanners and cloud hosts (32 lines in 48 hours). `routerlog.ipsec_from_outside` needs 10 in an hour, so there was never an alert.
