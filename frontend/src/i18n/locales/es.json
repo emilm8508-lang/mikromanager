@@ -217,7 +217,7 @@
                          "connectionError":  "Error de conexión",
                          "versionCheckOk":  "Versiones más recientes cargadas",
                          "versionCheckFail":  "No se pudieron obtener las últimas versiones de Mikrotik",
-                         "noCredsBadge":  "Sin credenciales",
+                         "noCredsBadge":  "Sin credenciales", "authRefused": "El router rechaza el inicio de sesión de {{user}} ({{via}}). El agente no lo reintenta hasta las {{until}}, para no llenar el registro del router de inicios fallidos. Revisa el grupo de la cuenta en el router: leer por la API requiere la política api, REST requiere rest-api y api, la exportación de la configuración requiere ssh. Después, guarda el dispositivo (el lápiz en la lista de dispositivos) para reintentarlo enseguida.",
                          "tabs":  {
                                       "resource":  "Recursos",
                                       "interfaces":  "Interfaces",

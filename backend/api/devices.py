@@ -11,6 +11,7 @@ import io
 import aiohttp
 from models.database import Device, Credential, get_db
 from services.crypto import decrypt
+from services import mikrotik_client
 
 router = APIRouter(prefix="/api/devices", tags=["devices"])
 
@@ -72,6 +73,7 @@ class DeviceOut(BaseModel):
     wan_status: Optional[str] = None  # "up" | "down" | None (no known public WAN iface)
     wan_iface: Optional[str] = None
     drp_exclude: Optional[bool] = False
+    auth_refused: Optional[list] = None   # 3.94.11: the ways in this router refuses the agent's login now (mikrotik_client.auth_refused)
 
     class Config:
         from_attributes = True
@@ -93,6 +95,7 @@ async def list_devices(db: Session = Depends(get_db)):
     out = []
     for d in devices:
         item = DeviceOut.model_validate(d)
+        item.auth_refused = mikrotik_client.auth_refused(d.ip) or None
         info = wan_status.get(d.id)
         if info:
             item.wan_status = info["status"]
@@ -164,7 +167,9 @@ async def get_device(device_id: int, db: Session = Depends(get_db)):
     device = db.execute(select(Device).where(Device.id == device_id)).scalar_one_or_none()
     if not device:
         raise HTTPException(404, "Not found")
-    return device
+    item = DeviceOut.model_validate(device)
+    item.auth_refused = mikrotik_client.auth_refused(device.ip) or None
+    return item
 
 
 @router.put("/{device_id}", response_model=DeviceOut)
@@ -176,6 +181,7 @@ async def update_device(device_id: int, data: DeviceUpdate, db: Session = Depend
         setattr(device, field, value)
     db.commit()
     db.refresh(device)
+    mikrotik_client.clear_auth_refused(device.ip)          # 3.94.11: saving the device tries a refused login again at once
     return device
 
 

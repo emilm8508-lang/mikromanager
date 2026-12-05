@@ -217,7 +217,7 @@
                          "connectionError":  "Erreur de connexion",
                          "versionCheckOk":  "Dernières versions chargées",
                          "versionCheckFail":  "Échec de récupération des dernières versions de Mikrotik",
-                         "noCredsBadge":  "Aucun identifiant",
+                         "noCredsBadge":  "Aucun identifiant", "authRefused": "Le routeur refuse la connexion de {{user}} ({{via}}). L'agent ne réessaie pas avant {{until}}, pour ne pas remplir le journal du routeur de connexions échouées. Vérifiez le groupe du compte sur le routeur : la lecture par l'API demande la politique api, REST demande rest-api et api, l'export de la configuration demande ssh. Ensuite, enregistrez l'appareil (le crayon dans la liste des appareils) pour réessayer tout de suite.",
                          "tabs":  {
                                       "resource":  "Ressources",
                                       "interfaces":  "Interfaces",

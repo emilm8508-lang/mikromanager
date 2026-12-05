@@ -220,7 +220,7 @@
                          "connectionError":  "Błąd połączenia z urządzeniem",
                          "versionCheckOk":  "Wersje pobrane",
                          "versionCheckFail":  "Nie udało się pobrać aktualnych wersji z Mikrotika",
-                         "noCredsBadge":  "Brak poświadczeń",
+                         "noCredsBadge":  "Brak poświadczeń", "authRefused": "Router odrzuca logowanie konta {{user}} ({{via}}). Agent nie próbuje ponownie do {{until}}, żeby nie zapełniać logu routera nieudanymi logowaniami. Sprawdź grupę konta na routerze: odczyt przez API wymaga uprawnienia api, REST wymaga rest-api i api, eksport konfiguracji wymaga ssh. Po poprawce zapisz urządzenie (ołówek na liście urządzeń), aby spróbować od razu.",
                          "tabs":  {
                                       "resource":  "Zasoby",
                                       "interfaces":  "Interfejsy",

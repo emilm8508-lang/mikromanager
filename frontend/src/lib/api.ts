@@ -81,6 +81,7 @@ export interface Credential {
 export interface Device {
   id: number
   ip: string
+  auth_refused?: { via: string; user: string; detail: string; at: string; until: string }[] | null   // 3.94.11
   name?: string
   mac?: string
   model?: string

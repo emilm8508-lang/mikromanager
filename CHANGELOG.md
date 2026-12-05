@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.11 — 2026-12-05
+- MikroTik logins: a router that refuses the agent's login is left alone for 3 hours instead of being asked again on every read.
+  - Seen in production: the account's group had `rest-api` but neither `api` nor `ssh`. RouterOS serves each REST request through an internal API login, so every read became "logged in via rest-api" + "login failure via api". The agent remembered REST failures per read path and took a refused API login for "the API answers", so it kept trying: dozens of failed logins an hour, every 2-3 seconds while the live log was open.
+  - Now a refused login (REST HTTP 401, a trap at the API `/login`, SSH authentication failed) blocks that way in for that account on that router for 3 hours, without contacting the router. A 403 is about one request and blocks nothing. Another password or account is not blocked; saving the device (`PUT /api/devices/{id}`) lifts the block at once.
+  - A refused API login no longer counts as an api-ssl failure, and reads fall back to REST (before, the trap was passed on and REST was not tried).
+  - The device page shows which ways in are refused, for which account and until when, with what the account's group needs (api, rest-api, ssh). `GET /api/devices` and `/api/devices/{id}` carry `auth_refused`.
+- Tests: `test_auth_refused.py` (one API login then none, another password and saving the device try at once, the block ends, not an api-ssl failure, a real HTTP server: 401 stops every REST path, 403 stops none). All 317 pass. The page notice was checked with `tsc -b` only, not in a browser.
+
 ## 3.94.10 — 2026-12-03
 - Devices: the edit dialog of a device (the pencil on the Devices page) can change the credential the agent logs in with. Before, it could only be chosen when the device was added, so a router added with a wrong account could not be fixed in the UI (seen in production: the configuration export failed with "Authentication failed" and the router's log was not read). The API (`PUT /api/devices/{id}` with `credential_id`) already accepted it.
 - Checked with `tsc -b`; not tried in a browser.

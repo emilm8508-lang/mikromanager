@@ -10,6 +10,7 @@ If all three fail (or aren't configured), raises with the last error.
 """
 import asyncio
 import aiohttp
+import hashlib
 import os
 import re
 import ssl
@@ -281,6 +282,53 @@ def _mark_api_ssl_ok(ip: str) -> None:
     _api_ssl_failures.pop(ip, None)
 
 
+# ── a router that refuses the agent's login (3.94.11) ─────────────────────────────────────────────────────────────────────────────────
+# Seen in production (sanmed R1): the account's group had rest-api but neither api nor ssh. RouterOS serves every REST request through an
+# internal API login, so each REST read ended as "logged in via rest-api" + "login failure via api" - and the agent retried it per read
+# path (REST is remembered as broken per path, a refused API login looked like "the router answered"), dozens of failed logins an hour,
+# every 2-3 s while the live log was open. Now a refused login stops that way in for that account on that router: REST (HTTP 401), the
+# API (a trap at /login) and SSH (authentication failed) each for AUTH_REFUSED_SEC, without touching the router. Another password or
+# account is another key, so changing the credential lifts it at once; saving the device lifts it as well (after fixing the group).
+AUTH_REFUSED_SEC = 3 * 3600
+_auth_refused: dict = {}             # (ip, user, sha256(password)[:16], via) -> {"at", "detail"}
+
+
+class AuthRefused(ConnectionError):
+    """The router refused this account's login over this way in a short while ago: not tried again until AUTH_REFUSED_SEC passes."""
+
+
+def _auth_key(ip: str, username: str, password: str, via: str) -> tuple:
+    return (ip, username or "", hashlib.sha256((password or "").encode()).hexdigest()[:16], via)
+
+
+def _check_auth(ip: str, username: str, password: str, via: str) -> None:
+    e = _auth_refused.get(_auth_key(ip, username, password, via))
+    if e and time.time() - e["at"] < AUTH_REFUSED_SEC:
+        until = time.strftime("%H:%M", time.localtime(e["at"] + AUTH_REFUSED_SEC))
+        raise AuthRefused(f"{ip} refused the login of {username} over {via} ({e['detail']}); not tried again until {until} - check the "
+                          f"account's group on the router (api, rest-api, ssh), then save the device to try at once")
+
+
+def _mark_auth_refused(ip: str, username: str, password: str, via: str, detail: str) -> None:
+    _auth_refused[_auth_key(ip, username, password, via)] = {"at": time.time(), "detail": str(detail)[:200]}
+
+
+def auth_refused(ip: str) -> list:
+    """The ways in this router refuses now: [{"via", "user", "at", "until", "detail"}] (for the device page)."""
+    now, out = time.time(), []
+    for (kip, user, _h, via), e in list(_auth_refused.items()):
+        if kip == ip and now - e["at"] < AUTH_REFUSED_SEC:
+            out.append({"via": via, "user": user, "detail": e["detail"],
+                        "at": datetime.utcfromtimestamp(e["at"]).isoformat() + "Z",
+                        "until": datetime.utcfromtimestamp(e["at"] + AUTH_REFUSED_SEC).isoformat() + "Z"})
+    return sorted(out, key=lambda x: x["via"])
+
+
+def clear_auth_refused(ip: str) -> None:
+    for k in [k for k in _auth_refused if k[0] == ip]:
+        _auth_refused.pop(k, None)
+
+
 def _connect_and_login(host: str, username: str, password: str, *, port: int,
                        timeout: float, ssl_wrapper=None) -> librouteros.Api:
     """Same as librouteros.connect(), except it closes the transport on ANY
@@ -305,6 +353,7 @@ def _connect_and_login(host: str, username: str, password: str, *, port: int,
     descriptors within a working day, eventually crashing with 'Too many
     open files' on socket.accept(). This reimplements connect()'s few lines
     locally with a broad `except Exception` instead."""
+    _check_auth(host, username, password, "api")
     transport = librouteros.create_transport(
         host=host, port=port, saddr=None, timeout=timeout, ssl_wrapper=ssl_wrapper,
     )
@@ -313,6 +362,11 @@ def _connect_and_login(host: str, username: str, password: str, *, port: int,
     try:
         librouteros_login.plain(api, username, password)
         return api
+    except (TrapError, MultiTrapError) as e:
+        transport.close()
+        # /login refused (wrong password, or the group has no "api"): not a refused command, the API is closed to this account
+        _mark_auth_refused(host, username, password, "api", f"login refused: {e}")
+        raise AuthRefused(f"{host} refused the API login of {username}: {e}") from e
     except Exception:
         transport.close()
         raise
@@ -336,6 +390,7 @@ class MikrotikClient:
 
     async def _rest_request(self, method: str, path: str, data: Optional[dict] = None) -> Any:
         url = f"{self._rest_base}/{path.lstrip('/')}"
+        _check_auth(self.ip, self.username, self.password, "rest")
         _note_access("rest", self.ip, f"{method} {path}")
         try:
             from services import agent_self
@@ -350,6 +405,10 @@ class MikrotikClient:
         async with aiohttp.ClientSession() as session:
             async with session.request(method, url, json=data, auth=auth,
                                        ssl=ssl_ctx, timeout=timeout) as resp:
+                if resp.status == 401:
+                    # the login itself was refused (RouterOS: a wrong password, or a group without rest-api or api); a 403 / 400 is about
+                    # one request and does not stop the others
+                    _mark_auth_refused(self.ip, self.username, self.password, "rest", "HTTP 401")
                 resp.raise_for_status()
                 if resp.content_length == 0:
                     return {}
@@ -421,6 +480,8 @@ class MikrotikClient:
                     self.ip, self.username, self.password,
                     port=self.api_port, timeout=8, ssl_wrapper=ssl_wrapper,
                 )
+            except AuthRefused:
+                raise                                          # the TLS handshake worked (or was not tried): not an api-ssl problem
             except Exception:
                 if self.api_port == 8729:
                     _mark_api_ssl_broken(self.ip)
@@ -747,12 +808,17 @@ class MikrotikClient:
         other best-effort per-device step in that module."""
         def _sync() -> str:
             import paramiko
+            _check_auth(self.ip, self.username, self.password, "ssh")
             client = paramiko.SSHClient()
             client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
             try:
-                client.connect(self.ip, port=ssh_port, username=self.username, password=self.password,
-                                timeout=timeout_sec, banner_timeout=timeout_sec, auth_timeout=timeout_sec,
-                                look_for_keys=False, allow_agent=False)
+                try:
+                    client.connect(self.ip, port=ssh_port, username=self.username, password=self.password,
+                                    timeout=timeout_sec, banner_timeout=timeout_sec, auth_timeout=timeout_sec,
+                                    look_for_keys=False, allow_agent=False)
+                except paramiko.AuthenticationException as e:
+                    _mark_auth_refused(self.ip, self.username, self.password, "ssh", f"{type(e).__name__}: {e}")
+                    raise
                 _, stdout, _ = client.exec_command("/export", timeout=timeout_sec)
                 return stdout.read().decode("utf-8", errors="ignore")
             finally:

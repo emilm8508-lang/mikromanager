@@ -217,7 +217,7 @@
                          "connectionError":  "Connection error",
                          "versionCheckOk":  "Latest versions loaded",
                          "versionCheckFail":  "Failed to fetch latest versions from Mikrotik",
-                         "noCredsBadge":  "No credentials",
+                         "noCredsBadge":  "No credentials", "authRefused": "The router refuses the login of {{user}} ({{via}}). The agent does not try again until {{until}}, so as not to fill the router's log with failed logins. Check the account's group on the router: reading over the API needs the api policy, REST needs rest-api and api, the configuration export needs ssh. After fixing it, save the device (the pencil in the device list) to try at once.",
                          "tabs":  {
                                       "resource":  "Resource",
                                       "interfaces":  "Interfaces",

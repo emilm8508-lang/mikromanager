@@ -492,6 +492,16 @@ export function DeviceDetail() {
         {!device.credential_id && <Badge variant="red">{t('deviceDetail.noCredsBadge')}</Badge>}
       </div>
 
+      {device.auth_refused && device.auth_refused.length > 0 && (
+        <div className="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">
+          {t('deviceDetail.authRefused', {
+            user: device.auth_refused[0].user,
+            via: device.auth_refused.map(a => a.via).join(', '),
+            until: new Date(device.auth_refused[0].until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          })}
+        </div>
+      )}
+
       {/* Tabs */}
       <Card>
         <div className="flex border-b border-slate-200 overflow-x-auto">

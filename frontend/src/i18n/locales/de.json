@@ -217,7 +217,7 @@
                          "connectionError":  "Verbindungsfehler",
                          "versionCheckOk":  "Neueste Versionen geladen",
                          "versionCheckFail":  "Aktuelle Versionen konnten nicht abgerufen werden",
-                         "noCredsBadge":  "Keine Zugangsdaten",
+                         "noCredsBadge":  "Keine Zugangsdaten", "authRefused": "Der Router lehnt die Anmeldung von {{user}} ab ({{via}}). Der Agent versucht es bis {{until}} nicht erneut, um das Router-Log nicht mit fehlgeschlagenen Anmeldungen zu füllen. Prüfen Sie die Gruppe des Kontos auf dem Router: Lesen über die API braucht die Richtlinie api, REST braucht rest-api und api, der Konfigurationsexport braucht ssh. Danach das Gerät speichern (Stift in der Geräteliste), um es sofort erneut zu versuchen.",
                          "tabs":  {
                                       "resource":  "Ressourcen",
                                       "interfaces":  "Schnittstellen",
