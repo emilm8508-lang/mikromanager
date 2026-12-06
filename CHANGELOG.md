@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.12 — 2026-12-06
+- Central MCP (`ovh/mcp.php`): every tool call is written down and the calls are limited.
+  - Before, only the reads of logons were written to the activity log and nothing limited the calls. With a leaked token nobody could tell afterwards what was read about which client, and the token could pull everything its account may see within minutes.
+  - Each `tools/call` is a row of `activity_log` (event `mcp_call`): the account, the connected app, the tool, its arguments without secrets (at most 12, texts cut to 100 characters), the outcome (`ok`, `refused`, `error`) and the time taken. The tenant column is the `tenant` argument, or `*`. `'mcp_audit' => false` in `config.php` stops the rows.
+  - A connection gets at most `mcp_rate_per_min` calls a minute and `mcp_rate_per_hour` an hour (`config.php`, 60 and 600 by default), counted per account and connected app in `state_dir`, so a refreshed token does not start from zero. Over the limit the tool answers with an error saying how many seconds to wait; the first refusal of each window is an `mcp_rate_limited` row.
+  - The settings are in `ovh/README.md`. No schema change.
+- Not run here: no PHP on this machine (no lint, no request against Central). Needs `mcp.php` deployed to Central.
+
 ## 3.94.11 — 2026-12-05
 - MikroTik logins: a router that refuses the agent's login is left alone for 3 hours instead of being asked again on every read.
   - Seen in production: the account's group had `rest-api` but neither `api` nor `ssh`. RouterOS serves each REST request through an internal API login, so every read became "logged in via rest-api" + "login failure via api". The agent remembered REST failures per read path and took a refused API login for "the API answers", so it kept trying: dozens of failed logins an hour, every 2-3 seconds while the live log was open.

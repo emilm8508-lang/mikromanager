@@ -96,6 +96,8 @@ Wgraj je obok `api.php` razem z nowym `.htaccess`. Tabele `mcp_*` tworzą się s
   Jeśli wraca 404, hosting nie przekazuje ścieżki po nazwie pliku (PATH_INFO) — dopisz `AcceptPathInfo On` do `.htaccess` (jeśli hosting pozwala) albo zgłoś to.
 - Opcje w `config.php` (wszystkie opcjonalne):
   - `'mcp_enabled' => false` — wyłącza konektor;
+  - `'mcp_rate_per_min' => 60`, `'mcp_rate_per_hour' => 600` — najwięcej wywołań narzędzi na minutę i na godzinę dla jednego konta i jednej podłączonej aplikacji (3.94.12); po przekroczeniu narzędzie odpowiada, ile sekund czekać;
+  - `'mcp_audit' => false` — wyłącza zapis każdego wywołania narzędzia w dzienniku aktywności (zdarzenia `mcp_call`, `mcp_rate_limited`); domyślnie włączony;
   - `'mcp_redirect_hosts' => ['claude.ai', 'claude.com', 'chatgpt.com', 'chat.openai.com']` — dokąd aplikacja może wrócić po zgodzie (localhost jest zawsze dozwolony, z ostrzeżeniem na stronie zgody);
   - `'public_base_url' => 'https://twojadomena.pl/<katalog>'` — gdy adres liczony z żądania jest zły (np. za proxy).
 - Dostęp odbiera się w Centrali (lista połączonych aplikacji) — tokeny są unieważniane od razu.

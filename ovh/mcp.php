@@ -130,12 +130,23 @@ function mcp_handle(McpContext $ctx, array $m): ?array {
             $tools = mcp_tools();
             if (!isset($tools[$name])) return mcp_error($id, -32602, 'unknown tool: ' . $name);
             $args = is_array($p['arguments'] ?? null) ? $p['arguments'] : [];
+            $rate = mcp_rate_take($ctx);                                   // 3.94.12: a limit per account and connected app
+            if ($rate['wait'] > 0) {
+                if ($rate['log']) mcp_call_logged($ctx, $name, $args, 'rate_limited', 0);
+                return ['jsonrpc' => '2.0', 'id' => $id, 'result' => ['content' => [['type' => 'text', 'text' =>
+                    'Rate limit of this connection reached (' . $rate['per_min'] . ' tool calls a minute, ' . $rate['per_hour'] . ' an hour). '
+                    . 'Try again in ' . $rate['wait'] . ' s; make fewer, better aimed calls.']], 'isError' => true]];
+            }
+            $t0 = microtime(true);
             try {
-                $data = mcp_clean(($tools[$name]['fn'])($ctx, $args));
+                $raw = ($tools[$name]['fn'])($ctx, $args);
+                $data = mcp_clean($raw);
                 $text = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+                mcp_call_logged($ctx, $name, $args, (is_array($raw) && isset($raw['error'])) ? 'refused' : 'ok', (int)round((microtime(true) - $t0) * 1000));
                 return ['jsonrpc' => '2.0', 'id' => $id, 'result' => ['content' => [['type' => 'text', 'text' => $text]], 'isError' => false]];
             } catch (Throwable $e) {
                 error_log('[mcp.php] tool ' . $name . ': ' . $e->getMessage());
+                mcp_call_logged($ctx, $name, $args, 'error', (int)round((microtime(true) - $t0) * 1000));
                 return ['jsonrpc' => '2.0', 'id' => $id, 'result' => ['content' => [['type' => 'text', 'text' => 'The tool failed on the server.']], 'isError' => true]];
             }
         case 'prompts/list':
@@ -653,6 +664,75 @@ function t_data_quality(McpContext $c, array $a): array {
     return ['clients' => $out];
 }
 
+
+// ── every tool call (3.94.12): a limit per account and connected app, and a line in the activity log ──────────────────────────────────────
+// Before, only the reads of logons were written down and nothing limited the calls: with a leaked token nobody could tell afterwards what
+// was read about which client, and the token could pull everything its account may see within minutes. Now each tools/call is a row of
+// activity_log (event mcp_call: account, connected app, tool, its arguments without secrets, outcome, time taken) and a connection gets
+// at most mcp_rate_per_min calls a minute and mcp_rate_per_hour an hour (config.php; 60 / 600 by default - a long review with Claude makes
+// about 10-30). Counted per account + app, so a refreshed token does not start again from zero. 'mcp_audit' => false stops the rows.
+const MCP_RATE_MIN_DEFAULT = 60;
+const MCP_RATE_HOUR_DEFAULT = 600;
+
+/** Takes one tool call of this account + app: ['wait' => seconds to wait (0 = go on), 'log' => first refusal of its window, limits]. */
+function mcp_rate_take(McpContext $c): array {
+    $per_min = max(1, (int)($c->config['mcp_rate_per_min'] ?? MCP_RATE_MIN_DEFAULT));
+    $per_hour = max($per_min, (int)($c->config['mcp_rate_per_hour'] ?? MCP_RATE_HOUR_DEFAULT));
+    $out = ['wait' => 0, 'log' => false, 'per_min' => $per_min, 'per_hour' => $per_hour];
+    $dir = (string)($c->config['state_dir'] ?? '');
+    if ($dir === '') return $out;
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    $key = sha1((string)($c->identity['id'] ?? 0) . '|' . (string)($c->identity['client_id'] ?? ''));
+    $fh = @fopen($dir . '/mcp_rate_' . $key . '.json', 'c+');
+    if (!$fh) return $out;                                   // no state directory: the reads are not stopped for that
+    try {
+        flock($fh, LOCK_EX);
+        $d = json_decode((string)stream_get_contents($fh), true);
+        if (!is_array($d)) $d = [];
+        $now = time();
+        $m = intdiv($now, 60) * 60;
+        $h = intdiv($now, 3600) * 3600;
+        $mc = (int)($d['m'] ?? 0) === $m ? (int)($d['mc'] ?? 0) : 0;
+        $hc = (int)($d['h'] ?? 0) === $h ? (int)($d['hc'] ?? 0) : 0;
+        $window = '';
+        if ($hc >= $per_hour) { $out['wait'] = $h + 3600 - $now; $window = 'h' . $h; }
+        elseif ($mc >= $per_min) { $out['wait'] = $m + 60 - $now; $window = 'm' . $m; }
+        else { $mc++; $hc++; }
+        if ($window !== '' && ($d['rw'] ?? '') !== $window) { $out['log'] = true; $d['rw'] = $window; }
+        $d['m'] = $m; $d['mc'] = $mc; $d['h'] = $h; $d['hc'] = $hc;
+        ftruncate($fh, 0);
+        rewind($fh);
+        fwrite($fh, (string)json_encode($d));
+        fflush($fh);
+    } finally {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+    }
+    return $out;
+}
+
+/** One row of activity_log for a tool call: who, through which app, which tool with which arguments (no secrets), how it ended. */
+function mcp_call_logged(McpContext $c, string $tool, array $a, string $outcome, int $ms): void {
+    if (($c->config['mcp_audit'] ?? true) === false) return;
+    try {
+        $args = [];
+        foreach ($a as $k => $v) {
+            if (count($args) >= 12) break;
+            if (preg_match(MCP_SECRET_KEY, (string)$k)) continue;
+            if (is_string($v)) $args[(string)$k] = mb_substr($v, 0, 100);
+            elseif (is_scalar($v) || $v === null) $args[(string)$k] = $v;
+        }
+        $tenant = mb_substr(trim((string)($a['tenant'] ?? '')), 0, 64);
+        $user = (string)($c->identity['username'] ?? '?');
+        $c->pdo->prepare('INSERT INTO activity_log (tenant, event_type, message, details) VALUES (?, ?, ?, ?)')
+            ->execute([$tenant !== '' ? $tenant : '*', $outcome === 'rate_limited' ? 'mcp_rate_limited' : 'mcp_call',
+                       mb_substr('Konektor AI: ' . $tool . ' (' . $user . ')' . ($outcome === 'ok' ? '' : ' - ' . $outcome), 0, 500),
+                       json_encode(['user' => $user, 'client' => $c->identity['client_id'] ?? null, 'tool' => $tool, 'args' => $args,
+                                    'outcome' => $outcome, 'ms' => $ms], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)]);
+    } catch (Throwable $e) {
+        error_log('[mcp.php] audit: ' . $e->getMessage());
+    }
+}
 
 // ── logons on assets (3.70): personal data - an admin account only, every read written to the activity log ───────────────────────────────
 
