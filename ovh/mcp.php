@@ -30,6 +30,10 @@ const MCP_INSTRUCTIONS = 'MikroManager Central: a read-only view over the networ
 const MCP_SECRET_KEY = '/pass(word|wd)?|secret|token|api.?key|private|psk|community|credential|auth(entication)?[-_]?key|serial|^mac$|mac_address|notes?$|full_log/i';
 const MCP_SECRET_VAL = '/((?:password|passwd|secret|token|api[-_ ]?key|private[-_]key|pre-shared-key|community)\s*[=:]\s*)("[^"]*"|\'[^\']*\'|\S+)/i';
 const MCP_MAC = '/\b[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}\b/i';
+// 3.94.13: here, before the request is handled. A top-level const exists only once execution reaches it; at the end of the file (3.94.12)
+// it did not yet when mcp_rate_take() read it, the PHP on Central read the missing name as 0 and the limits came out as 1 a minute, 1 an hour.
+const MCP_RATE_MIN_DEFAULT = 60;
+const MCP_RATE_HOUR_DEFAULT = 600;
 
 header('X-Content-Type-Options: nosniff');
 header('Access-Control-Allow-Origin: *');
@@ -671,8 +675,6 @@ function t_data_quality(McpContext $c, array $a): array {
 // activity_log (event mcp_call: account, connected app, tool, its arguments without secrets, outcome, time taken) and a connection gets
 // at most mcp_rate_per_min calls a minute and mcp_rate_per_hour an hour (config.php; 60 / 600 by default - a long review with Claude makes
 // about 10-30). Counted per account + app, so a refreshed token does not start again from zero. 'mcp_audit' => false stops the rows.
-const MCP_RATE_MIN_DEFAULT = 60;
-const MCP_RATE_HOUR_DEFAULT = 600;
 
 /** Takes one tool call of this account + app: ['wait' => seconds to wait (0 = go on), 'log' => first refusal of its window, limits]. */
 function mcp_rate_take(McpContext $c): array {

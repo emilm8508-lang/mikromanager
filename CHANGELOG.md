@@ -2,6 +2,12 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.13 — 2026-12-07
+- Central MCP: the call limit of 3.94.12 was 1 a minute and 1 an hour instead of 60 and 600.
+  - The constants with the defaults were declared at the end of `mcp.php`. A top-level `const` exists only once execution reaches it, and the request is handled before that. The PHP on Central read the missing name as 0 and `max(1, ...)` made it 1. Seen in production: a scheduled daily report got only `clients_overview`, and every further call was refused for an hour. The same refusal was reproduced over the MCP connector before the fix.
+  - The constants are now at the top of the file with the others. Limits set in `config.php` worked all along.
+- Not run here: no PHP on this machine. Needs `mcp.php` deployed to Central.
+
 ## 3.94.12 — 2026-12-06
 - Central MCP (`ovh/mcp.php`): every tool call is written down and the calls are limited.
   - Before, only the reads of logons were written to the activity log and nothing limited the calls. With a leaked token nobody could tell afterwards what was read about which client, and the token could pull everything its account may see within minutes.
