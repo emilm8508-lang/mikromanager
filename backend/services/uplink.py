@@ -658,6 +658,7 @@ async def _build_snapshot() -> dict:
         "vuln_findings_summary": vuln_findings_summary,
         "vuln_findings_status": vuln_findings_status,
         "vuln_reeval": _vuln_reeval_status(),
+        "vuln_scan_last": _vuln_scan_last(),
         "supply_chain_status": supply_chain_status,
         "linux_hosts_status": linux_hosts_status,
         "windows_hosts_status": windows_hosts_status,
@@ -723,6 +724,15 @@ def _comm_status() -> dict:
     try:
         from services import comm_watch, router_logs
         return {**comm_watch.public_summary(), "router_logging": router_logs.public_summary()}
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"[:200]}
+
+
+def _vuln_scan_last() -> dict:
+    """3.94.14: when the last vulnerability scan ran, how it ended and whether the weekly one was missed - no addresses, for Central."""
+    try:
+        from services import vuln_scan
+        return vuln_scan.last_summary()
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"[:200]}
 
@@ -840,6 +850,7 @@ def _build_request_body_raw(snapshot: dict) -> tuple:
             # possible without the E2E key. See vuln_scan.public_summary().
             "vuln_findings_status": snapshot.get("vuln_findings_status", []),
             "vuln_reeval": snapshot.get("vuln_reeval"),
+            "vuln_scan_last": snapshot.get("vuln_scan_last"),
             "comm_status": snapshot.get("comm_status"),
             "soc_quality": snapshot.get("soc_quality"),
             "device_logs": snapshot.get("device_logs"),

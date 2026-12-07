@@ -49,6 +49,7 @@ trigger, mirroring the start()/stop() pattern in services/refresher.py.
 """
 import asyncio
 import io
+import json
 import os
 import re
 import time
@@ -167,11 +168,45 @@ FAILED_COMBO_RETRY_DAYS = int(os.environ.get("MIKROTIK_VULN_CRED_RETRY_DAYS", "3
 
 
 # ── State (read by /api/vuln endpoints) ──────────────────────────────────────
+# 3.94.14: the last pass is also kept in data/vuln_scan_last.json and sent to Central. Before, it lived only in memory: after a restart of
+# the agent nobody could tell whether Sunday's scan ran (asked from Central's AI connector, which saw no time of the scan at all), and
+# the coverage source "Vulnerability scan" had no reading until the next Sunday.
+_LAST_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "vuln_scan_last.json")
+
+
+def _load_last() -> dict:
+    try:
+        with open(_LAST_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_last(d: dict) -> None:
+    try:
+        os.makedirs(os.path.dirname(_LAST_PATH), exist_ok=True)
+        tmp = _LAST_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(tmp, _LAST_PATH)
+    except OSError as e:
+        print(f"[vuln_scan] could not keep the last scan: {e}")
+
+
+def _parse_dt(v) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(v) if isinstance(v, str) and v else None
+    except ValueError:
+        return None
+
+
+_last: dict = _load_last()          # started_at, finished_at, duration_sec, trigger, outcome, error, hosts_scanned, findings_count
 _in_progress = False
-_last_run: Optional[datetime] = None
-_last_duration_sec: Optional[float] = None
-_hosts_scanned = 0
-_findings_count = 0
+_last_run: Optional[datetime] = _parse_dt(_last.get("finished_at"))
+_last_duration_sec: Optional[float] = _last.get("duration_sec")
+_hosts_scanned = int(_last.get("hosts_scanned") or 0)
+_findings_count = int(_last.get("findings_count") or 0)
 _task: Optional[asyncio.Task] = None
 _range_task: Optional[asyncio.Task] = None
 _nvd_last_call = 0.0
@@ -191,7 +226,29 @@ def status() -> dict:
         "scan_hour": SCAN_HOUR,
         "next_run_estimated": next_dt.timestamp(),
         "reevaluation": _reeval_status(),
+        "last": last_summary(now),
     }
+
+
+def last_summary(now: Optional[datetime] = None) -> dict:
+    """The last pass and whether the weekly one was missed - small and without addresses, so it also goes to Central in plaintext.
+
+    scheduled_missed: the most recent weekly time (SCAN_DAY, SCAN_HOUR) has passed and no pass of the weekly schedule started at or after
+    it, nor is one running (the agent was off at that time, or stopped during it - the scan is not repeated by itself, it waits a week).
+    A manual pass does not count: it may cover other ranges. None for a short while after the time, while a slow start is still normal."""
+    now = now or datetime.utcnow()
+    due = _next_occurrence(now, SCAN_DAY, SCAN_HOUR) - timedelta(days=7)
+    started = _parse_dt(_last.get("scheduled_started_at"))
+    if _in_progress and _last.get("running_trigger") == "scheduled":
+        missed = False
+    elif now - due < timedelta(minutes=15):
+        missed = None
+    else:
+        missed = started is None or started < due
+    out = {k: _last.get(k) for k in ("started_at", "finished_at", "duration_sec", "trigger", "outcome", "error",
+                                     "hosts_scanned", "findings_count", "scheduled_started_at", "scheduled_outcome")}
+    out.update({"in_progress": _in_progress, "scheduled_due": due.isoformat(), "scheduled_missed": missed})
+    return out
 
 
 def _reeval_status() -> dict:
@@ -234,7 +291,7 @@ async def _loop():
                 default_range_ids = [r.id for r in db.execute(
                     select(ScanRange).where(ScanRange.active == True, ScanRange.scan_day.is_(None))
                 ).scalars().all()]
-            await run_scan(range_ids=default_range_ids)
+            await run_scan(range_ids=default_range_ids, trigger="scheduled")
         except asyncio.CancelledError:
             break
         except Exception as e:
@@ -266,7 +323,7 @@ async def _range_loop():
             with SessionLocal() as db:
                 r = db.get(ScanRange, due_range_id)
             if r and r.active and r.scan_day is not None:
-                await run_scan(range_ids=[r.id])
+                await run_scan(range_ids=[r.id], trigger="range")
         except asyncio.CancelledError:
             break
         except Exception as e:
@@ -2233,7 +2290,7 @@ def _emit(on_event: Optional[Callable], event: dict) -> None:
         print(f"[vuln_scan] on_event callback error: {e}")
 
 
-async def run_scan(on_event: Optional[Callable] = None, range_ids: Optional[list] = None) -> dict:
+async def run_scan(on_event: Optional[Callable] = None, range_ids: Optional[list] = None, trigger: str = "manual") -> dict:
     """Full pass: known devices' tracked versions + live network banner-grab
     across all active ScanRange CIDRs, deduped CVE lookups, persisted results.
 
@@ -2251,13 +2308,21 @@ async def run_scan(on_event: Optional[Callable] = None, range_ids: Optional[list
     for a range with its own scan_day/scan_hour. None (the default) means
     every active range, exactly as before this parameter existed — no
     existing caller (the manual "Skanuj teraz" button, linux_manage/
-    windows_manage's discovery hooks) changes behavior."""
+    windows_manage's discovery hooks) changes behavior.
+
+    trigger (3.94.14): "scheduled" (the weekly pass), "range" (a range's own schedule) or "manual" - kept with the last pass."""
     global _in_progress, _last_run, _last_duration_sec, _hosts_scanned, _findings_count
 
     if _in_progress:
         return {"skipped": "already in progress"}
     _in_progress = True
     start_time = datetime.utcnow()
+    _last["running_trigger"] = trigger
+    if trigger == "scheduled":
+        _last["scheduled_started_at"] = start_time.isoformat()
+        _last["scheduled_outcome"] = "running"
+        _save_last(_last)
+    outcome, error = "error", None
 
     try:
         # Refresh known Mikrotik/Cisco devices' identity/version BEFORE
@@ -2433,14 +2498,29 @@ async def run_scan(on_event: Optional[Callable] = None, range_ids: Optional[list
 
         _hosts_scanned = len(alive_ips)
         _findings_count = findings_count
+        outcome = "ok"
         _emit(on_event, {"type": "done", "hosts_scanned": len(alive_ips),
                          "unique_versions": len(version_pairs), "findings_count": findings_count})
         return {"hosts_scanned": len(alive_ips), "unique_versions": len(version_pairs),
                 "findings_count": findings_count}
+    except asyncio.CancelledError:
+        outcome = "cancelled"
+        raise
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"[:200]
+        raise
     finally:
         _last_run = datetime.utcnow()
         _last_duration_sec = (_last_run - start_time).total_seconds()
         _in_progress = False
+        _last.pop("running_trigger", None)
+        _last.update({"started_at": start_time.isoformat(), "finished_at": _last_run.isoformat(),
+                      "duration_sec": round(_last_duration_sec, 1), "trigger": trigger, "outcome": outcome, "error": error,
+                      "hosts_scanned": _hosts_scanned if outcome == "ok" else None,
+                      "findings_count": _findings_count if outcome == "ok" else None})
+        if trigger == "scheduled":
+            _last["scheduled_outcome"] = outcome
+        _save_last(_last)
 
 
 async def scan_one_host(ip: str) -> dict:

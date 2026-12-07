@@ -258,7 +258,7 @@ function mcp_tools(): array {
     $s = function (array $props): array { return ['type' => 'object', 'properties' => (object)$props, 'additionalProperties' => false]; };
     return [
         'clients_overview' => ['title' => 'Clients overview', 'fn' => 't_overview', 'schema' => $s($tenant),
-            'description' => 'Every client (tenant) at a glance: whether its agent reports, open alerts by severity, risk levels, devices down, open anomalies, NetFlow detections, outside addresses that probed it, vulnerability counts, servers needing attention. Start here.'],
+            'description' => 'Every client (tenant) at a glance: whether its agent reports, open alerts by severity, risk levels, devices down, open anomalies, NetFlow detections, outside addresses that probed it, vulnerability counts with the last vulnerability scan (when, how it ended, whether the weekly one was missed), servers needing attention. Start here.'],
         'client_alerts' => ['title' => 'Open SOC alerts', 'fn' => 't_alerts', 'schema' => $s($tenant + ['severity' => ['type' => 'string', 'enum' => ['info', 'low', 'medium', 'high', 'critical']], 'q' => ['type' => 'string', 'description' => 'text to find in the alert']] + $limit),
             'description' => 'The open SOC alerts of the clients, worst first, with client, device, rule, ATT&CK id, counts, times and evidence.'],
         'client_risk' => ['title' => 'Riskiest devices', 'fn' => 't_risk', 'schema' => $s($tenant + $limit),
@@ -339,7 +339,8 @@ function t_overview(McpContext $c, array $a): array {
                                 'suggested_exceptions' => $nf['suggested_exceptions'] ?? null] : null,
             'personal_devices' => $m['assets_status']['summary']['personal'] ?? null,
             'outside_addresses_24h' => $soc['indicators']['total'] ?? null,
-            'vulnerabilities' => $vul + ['recheck' => $m['vuln_reeval'] ?? null], 'servers' => $srv,
+            // 3.94.14: last_scan - when the agent's last vulnerability scan ran, how it ended, and scheduled_missed for the weekly one
+            'vulnerabilities' => $vul + ['last_scan' => $m['vuln_scan_last'] ?? null, 'recheck' => $m['vuln_reeval'] ?? null], 'servers' => $srv,
         ];
     }
     return ['clients' => $out, 'note' => $out ? null : 'no client visible to this account'];
@@ -657,7 +658,7 @@ function t_data_quality(McpContext $c, array $a): array {
                   // 3.67: important / critical by suggestion only - nobody confirmed them
                   'criticality_unconfirmed' => array_map(function ($x) { return ['asset' => $x['n'] ?? null, 'ip' => $x['ip'] ?? null,
                       'suggested' => $x['s'] ?? null, 'why' => $x['w'] ?? null]; }, (array)($m['assets_status']['criticality_review'] ?? [])),
-                  'vulnerability_confidence' => $vul, 'vulnerability_recheck' => $m['vuln_reeval'] ?? null,
+                  'vulnerability_confidence' => $vul, 'vulnerability_last_scan' => $m['vuln_scan_last'] ?? null, 'vulnerability_recheck' => $m['vuln_reeval'] ?? null,
                   'hardware_parse_errors' => $parse,
                   'communication' => ['states' => $cs['states'] ?? null, 'routers_not_sending_logs' => $cs['router_logging']['not_sending'] ?? null,
                                       'routers_logging_unread' => $cs['router_logging']['unknown'] ?? null],

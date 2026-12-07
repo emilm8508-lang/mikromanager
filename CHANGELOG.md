@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.14 — 2026-12-07
+- Vulnerability scan: the last pass is kept and Central can see it.
+  - Before, the time of the last scan lived only in the agent's memory. After a restart nobody could tell whether Sunday's scan ran: Central's AI connector had no time of the scan at all, and the coverage source "Vulnerability scan" had no reading until the next Sunday. A pass that failed looked the same as one that finished.
+  - The last pass is kept in `data/vuln_scan_last.json`: start, end, duration, how it was started (`scheduled`, `range`, `manual`), outcome (`ok`, `error`, `cancelled`) with the error, hosts and findings. The agent reads it again at start-up, so the coverage source keeps its reading.
+  - `scheduled_missed`: the most recent weekly time (default Sunday 02:00) has passed and no weekly pass started after it (the agent was off then, or stopped during it; the scan is not repeated by itself). A manual pass does not count. Unknown for the first 15 minutes after the time.
+  - `GET /api/vuln/status` has it under `last`. The agent sends it to Central in plaintext (`vuln_scan_last`, no addresses); MCP `clients_overview` shows it as `vulnerabilities.last_scan`, `client_data_quality` as `vulnerability_last_scan`.
+- Tests: `test_vuln_scan_last.py` (a failed pass kept with its error, kept across a restart, a manual pass is not the weekly one, `scheduled_missed`). The PHP change was not run here (no PHP); needs `mcp.php` deployed to Central and the agents updated.
+
 ## 3.94.13 — 2026-12-07
 - Central MCP: the call limit of 3.94.12 was 1 a minute and 1 an hour instead of 60 and 600.
   - The constants with the defaults were declared at the end of `mcp.php`. A top-level `const` exists only once execution reaches it, and the request is handled before that. The PHP on Central read the missing name as 0 and `max(1, ...)` made it 1. Seen in production: a scheduled daily report got only `clients_overview`, and every further call was refused for an hour. The same refusal was reproduced over the MCP connector before the fix.
