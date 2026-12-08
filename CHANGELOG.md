@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.16 — 2026-12-09
+- Inventory: a device whose MAC moved to another address is followed at once. The older entry takes the new address; before, both stayed as "the same MAC" for the operator to merge.
+  - Seen at a client after the router's DHCP pool changed: phones, a PBX and workstations got new addresses. The inventory follows a MAC to a new address only when the old one is no longer listed. Here the old addresses stayed in the ARP tables and leases for a while, so a second entry appeared. The automatic join waited until the old address had been silent for 2 days.
+  - Now a MAC group is joined at the next inventory rebuild when it is certain that the device moved: one MAC on every entry, every address in one /24, no two different managed objects behind them, exactly one entry with a sign of life (ARP, sweep, bound lease, scan) within the last 60 minutes and the others without one for that long.
+  - The oldest entry stays (its id, history, CMDB data, tags, notes) and takes the new address and key. The address change goes into its history (`mac_moved`). Alerts, availability, metrics and the rest move with the join as before.
+  - Not joined: a device answering on two addresses at once, the same MAC in two networks (seen: a provider's gateways behind two routers), pairs marked "different devices". These stay offered as before.
+- Tests: `test_mac_moved.py` (the older entry takes the new address and records it, two live addresses are no move, not across networks, not two managed objects, a pair marked distinct stays, shown as automatic on the page).
+
 ## 3.94.15 — 2026-12-09
 - WAN links: an interface in the WAN list that is switched off on the router is now "disabled", not "down".
   - Seen at a client: the main link of a branch router was kept disabled on purpose (the provider's router is not bridged, so the link could not be monitored). The agent showed it as "WAN down" for good: on the Devices page, on Central's WAN panel and in the MCP availability.

@@ -12,6 +12,8 @@ a machine that is only known by its name from two sources, or an entry made befo
                     to a computer) is pointed at the survivor, so nothing is lost and nothing dangles;
   * auto_merge()    called by every inventory rebuild: joins the cases that are certain - the same managed object, the same MAC (one of them silent), the same serial
                     number. Since 3.59 a name alone is only offered, never joined by itself (names come from DHCP leases and were seen glued to the wrong device);
+                    3.94.16: a MAC that moved to another address of the same /24 (the old one silent for MOVE_SILENT_MIN) is joined at once into the older entry,
+                    which takes the new address - the inventory and the CMDB follow the device instead of offering "the same MAC" for two days;
   * mark_interfaces() the same name with sibling MACs (a router's / AP's ports, a dual NIC) is one device seen on several addresses: kept, shown on the main entry.
 """
 import json
@@ -27,6 +29,7 @@ from models.database import (SessionLocal, Asset, AssetPeripheral, SocAlert, Sys
 
 MANAGED_KEYS = ("linux_host_id", "windows_host_id", "device_id", "hyperv_vm_id", "dell_server_id")
 STALE_DAYS = 2
+MOVE_SILENT_MIN = 60            # 3.94.16: an address of a MAC without a sign of life this long, while another of the same /24 has one: the device moved
 GENERIC_NAMES = {"localhost", "unknown", "null", "none", "host", "server", "pc", "router", "switch", "printer", "default", "android", "iphone", "ipad", "laptop", "desktop"}
 
 
@@ -75,6 +78,32 @@ def _compatible(a: Asset, b: Asset) -> bool:
     return True
 
 
+def _net24(ip: Optional[str]) -> Optional[str]:
+    return ".".join(ip.split(".")[:3]) if ip and ip.count(".") == 3 else None
+
+
+def moved_to(rows: List[Asset], now: datetime) -> Optional[Asset]:
+    """3.94.16: the entry a device moved to, when entries sharing one MAC are one device that changed its address - or None.
+
+    Seen at a client after the router's DHCP pool changed: phones, a PBX, workstations got new addresses, the old ones stayed in the inventory
+    as "the same MAC" for the operator to merge, because the old address was still seen within the 2 days of the usual rule.
+    Certain only when: one MAC on every entry, every address in one /24 (the same MAC behind two routers - a provider's equipment - is not
+    one device), no two different managed objects behind them, exactly one entry with a sign of life within MOVE_SILENT_MIN and the
+    others without one for that long (a device answering on two addresses at once is a device with two addresses, not a move)."""
+    if len(rows) < 2:
+        return None
+    macs = {_norm_mac(a.mac) for a in rows}
+    nets = {_net24(a.ip) for a in rows}
+    if len(macs) != 1 or None in macs or len(nets) != 1 or None in nets:
+        return None
+    for k in MANAGED_KEYS:
+        if len({_jl(a.refs, {}).get(k) for a in rows} - {None}) > 1:
+            return None
+    since = now - timedelta(minutes=MOVE_SILENT_MIN)
+    fresh = [a for a in rows if a.alive_at and a.alive_at >= since]
+    return fresh[0] if len(fresh) == 1 else None
+
+
 def _view(a: Asset, now: datetime) -> dict:
     refs = _jl(a.refs, {})
     return {"id": a.id, "name": a.name or a.ip or a.key, "ip": a.ip, "mac": a.mac, "type": a.asset_type, "last_seen_at": (a.last_seen_at.isoformat() + "Z") if a.last_seen_at else None,
@@ -109,7 +138,8 @@ def _groups(db, now: datetime) -> List[dict]:
             out.append({"reason": "ref", "ids": [a.id for a in g], "auto": True})
     for m, g in by_mac.items():
         if len(g) > 1 and all(_compatible(x, y) for i, x in enumerate(g) for y in g[i + 1:]):
-            out.append({"reason": "mac", "ids": [a.id for a in g], "auto": sum(1 for a in g if _alive(a, now)) <= 1})
+            out.append({"reason": "mac", "ids": [a.id for a in g],
+                        "auto": sum(1 for a in g if _alive(a, now)) <= 1 or moved_to(g, now) is not None})
     for n, g in by_name.items():
         if len(g) < 2:
             continue
@@ -228,6 +258,18 @@ def merge(keep_id: int, drop_ids: List[int]) -> dict:
             n += 1
         db.commit()
     return {"merged": n}
+
+
+def _take_address(asset_id: int, key: str, ip: Optional[str]) -> None:
+    """After a move was joined: the kept entry answers to the new address (the entry that had it is gone, so its key is free)."""
+    from services import identity
+    with SessionLocal() as db:
+        a = db.get(Asset, asset_id)
+        if a is None or db.execute(select(Asset.id).where(Asset.key == key, Asset.id != asset_id)).first() is not None:
+            return
+        identity.history(db, a.id, "ip", a.ip, ip, "mac_moved")
+        a.key, a.ip = key, ip
+        db.commit()
 
 
 def _merge_one(db, keep: Asset, drop: Asset) -> None:
@@ -381,12 +423,21 @@ def auto_merge(live_keys: Optional[set] = None) -> int:
         for c in comps:
             ids = sorted(c["ids"])
             with SessionLocal() as db:
-                keep = _survivor(db, ids, live_keys)
+                rows = [a for a in (db.get(Asset, i) for i in ids) if a is not None]
+                to = moved_to(rows, now)
+                if to is not None:
+                    # 3.94.16: the oldest entry (its history, CMDB data, tags) stays and takes the address the device moved to
+                    keep = min(rows, key=lambda a: (a.first_seen_at or datetime.max, a.id)).id
+                    new_key, new_ip, to_id = to.key, to.ip, to.id
+                else:
+                    keep = _survivor(db, ids, live_keys)
             rest = [i for i in ids if i != keep]
             try:
                 n += merge(keep, rest)["merged"]
             except ValueError:
                 continue
+            if to is not None and to_id != keep:
+                _take_address(keep, new_key, new_ip)
         if n:
             print(f"[assets] joined {n} duplicate entr{'y' if n == 1 else 'ies'}")
         with SessionLocal() as db:
