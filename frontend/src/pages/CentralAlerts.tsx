@@ -1810,7 +1810,8 @@ function WanLinksCentralPanel() {
                   <td>
                     <span
                       className={`text-xs px-1.5 py-0.5 rounded ${
-                        link.status === 'up' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                        link.status === 'up' ? 'bg-green-100 text-green-700'
+                          : link.status === 'disabled' ? 'bg-slate-100 text-slate-600' : 'bg-red-100 text-red-700'
                       }`}
                     >
                       {link.status}

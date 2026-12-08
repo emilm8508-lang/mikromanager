@@ -70,7 +70,7 @@ class DeviceOut(BaseModel):
     cpu_load_pct: Optional[int] = None
     last_resources_check_at: Optional[datetime] = None
     iface_mbps_threshold: Optional[float] = None
-    wan_status: Optional[str] = None  # "up" | "down" | None (no known public WAN iface)
+    wan_status: Optional[str] = None  # "up" | "down" | "disabled" (3.94.15: switched off on the router) | None (no known WAN iface)
     wan_iface: Optional[str] = None
     drp_exclude: Optional[bool] = False
     auth_refused: Optional[list] = None   # 3.94.11: the ways in this router refuses the agent's login now (mikrotik_client.auth_refused)

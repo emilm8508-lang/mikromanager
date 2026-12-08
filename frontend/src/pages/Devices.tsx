@@ -141,7 +141,7 @@ interface UnifiedDevice {
   credential_id?: number
   owner?: string | null
   criticality?: string | null
-  wan_status?: 'up' | 'down' | null
+  wan_status?: 'up' | 'down' | 'disabled' | null
   wan_iface?: string | null
 }
 
@@ -514,8 +514,8 @@ export function Devices() {
                       <OnlineBadge online={d.online} mgmtOk={d.mgmt_ok} snmpOnly={d.vendor === 'generic-snmp' || (d.has_snmp && !d.has_api && !d.has_ssh)} />
                       {d.wan_status && (
                         <span title={d.wan_iface ? `WAN: ${d.wan_iface}` : undefined}>
-                          <Badge variant={d.wan_status === 'up' ? 'green' : 'red'} className="text-[10px]">
-                            {d.wan_status === 'up' ? t('devices.wanUp') : t('devices.wanDown')}
+                          <Badge variant={d.wan_status === 'up' ? 'green' : d.wan_status === 'disabled' ? 'gray' : 'red'} className="text-[10px]">
+                            {d.wan_status === 'up' ? t('devices.wanUp') : d.wan_status === 'disabled' ? t('devices.wanDisabled') : t('devices.wanDown')}
                           </Badge>
                         </span>
                       )}

@@ -113,6 +113,7 @@ async def _scan_device(device_id: int) -> dict:
     # router allows any external management access at all (unlike OVH/any
     # external prober trying to reach the WAN IP from outside).
     iface_running = {}
+    iface_disabled = set()          # 3.94.15: switched off on the router on purpose - not a failure
     try:
         ifaces = await asyncio.wait_for(client.get_interfaces(), timeout=8)
         for i in ifaces or []:
@@ -130,6 +131,8 @@ async def _scan_device(device_id: int) -> dict:
             disabled = str(i.get("disabled", "false")).lower() in ("true", "yes")
             running = str(i.get("running", "false")).lower() in ("true", "yes")
             iface_running[str(name)] = running and not disabled
+            if disabled:
+                iface_disabled.add(str(name))
     except Exception as e:
         print(f"[edge_discovery] {device.ip}: get_interfaces failed, running-state unknown for all interfaces: {type(e).__name__}: {e}")
 
@@ -153,6 +156,7 @@ async def _scan_device(device_id: int) -> dict:
             "device_id": device.id,
             "device_name": device_name,
             "running": iface_running.get(str(iface)),  # None = couldn't be determined
+            "disabled": str(iface) in iface_disabled,
         })
 
     # Prefer RouterOS's own named "WAN" interface-list membership when the
@@ -207,6 +211,7 @@ async def _scan_device(device_id: int) -> dict:
             "device_name": device_name,
             "iface": wan_iface_name,
             "running": running,
+            "disabled": wan_iface_name in iface_disabled,
         })
 
     # Every address of the device with its interface's role (services/iface_roles.py): "wan" - in the WAN interface list or a public
@@ -291,7 +296,8 @@ async def _run_full_scan() -> None:
     have = {w["device_id"] for w in wan_iface_flat}
     for p in public_flat:
         if p["device_id"] in edge and p["device_id"] not in have and p.get("running") is not None:
-            wan_iface_flat.append({"device_id": p["device_id"], "device_name": p["device_name"], "iface": p["iface"], "running": p["running"]})
+            wan_iface_flat.append({"device_id": p["device_id"], "device_name": p["device_name"], "iface": p["iface"], "running": p["running"],
+                                   "disabled": bool(p.get("disabled"))})
     _scan_cache["edge_devices"] = sorted(edge)
     _scan_cache["data"] = public_flat
     _scan_cache["wan_iface_data"] = wan_iface_flat
@@ -450,8 +456,17 @@ async def collect_wan_link_events() -> List[dict]:
         if running is None:
             continue  # couldn't be determined this poll — leave prior state untouched
         key = f"{entry['device_id']}:{entry['iface']}"
-        current_status = "up" if running else "down"
+        current_status = _link_status(entry)
         prev_status = state.get(key)
+        # 3.94.15: switching a link off on the router (or on again) is the operator's decision, not a failure or a recovery - no event.
+        # Seen at a client: a main link kept disabled on purpose (the provider's router is not bridged) was a "WAN down" for good.
+        if "disabled" in (prev_status, current_status):
+            if prev_status == "down" and current_status == "disabled":
+                # the open "WAN down" alert (and its ticket) is closed: the link is not failing, it was switched off
+                events.append({"type": "wan_up", "device_id": entry["device_id"], "device_name": entry["device_name"],
+                               "iface": entry["iface"], "count": 1, "detected_at": now_iso, "switched_off": True})
+            state[key] = current_status
+            continue
         if prev_status is not None and prev_status != current_status:
             event_type = "wan_down" if current_status == "down" else "wan_up"
             events.append({
@@ -470,6 +485,16 @@ async def collect_wan_link_events() -> List[dict]:
 
     _save_wan_link_state(state)
     return events
+
+
+def _link_status(entry: dict) -> str:
+    """up / down / disabled (3.94.15: an interface switched off on the router is not a failed link)."""
+    if entry.get("disabled"):
+        return "disabled"
+    return "up" if entry.get("running") else "down"
+
+
+_STATUS_RANK = {"down": 0, "up": 1, "disabled": 2}      # the device badge shows the worst of its WAN links
 
 
 def get_wan_link_status() -> dict:
@@ -493,10 +518,10 @@ def get_wan_link_status() -> dict:
         running = entry.get("running")
         if running is None:
             continue
-        status = "up" if running else "down"
+        status = _link_status(entry)
         did = entry["device_id"]
         prev = result.get(did)
-        if prev is None or (prev["status"] == "up" and status == "down"):
+        if prev is None or _STATUS_RANK[status] < _STATUS_RANK[prev["status"]]:
             result[did] = {"status": status, "iface": entry["iface"]}
     return result
 
@@ -512,7 +537,7 @@ def public_summary() -> List[dict]:
     return [{
         "device_name": e["device_name"],
         "iface": e["iface"],
-        "status": "up" if e.get("running") else "down",
+        "status": _link_status(e),
     } for e in _scan_cache["wan_iface_data"]]
 
 

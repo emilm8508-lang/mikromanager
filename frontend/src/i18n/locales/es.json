@@ -185,6 +185,7 @@
                     "readOnly":  "solo lectura",
                     "wanUp":  "WAN activo",
                     "wanDown":  "WAN caido",
+                    "wanDisabled":  "WAN desactivado",
                     "encryptedNoKey":  "No descifrados: {{tenants}}",
                     "firmwareUpgradeConfirm":  "Actualizar firmware en {{count}} dispositivos {{backup}}? Reiniciados SECUENCIALMENTE. Cada uno offline ~2-3 min.",
                     "firmwareUpgradeBtn":  "Actualizar firmware ({{count}})",

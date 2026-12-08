@@ -322,7 +322,11 @@ async def _full() -> dict:
         for did, info in (st or {}).items():
             aid = dev2asset.get(did)
             if aid:
-                wan[aid] = "up" if (info or {}).get("status") == "up" or (info or {}).get("running") else "down"
+                status = (info or {}).get("status")
+                if status == "disabled":                                # 3.94.15: switched off on purpose - not drawn as a failed link
+                    routers.add(aid)
+                    continue
+                wan[aid] = "up" if status == "up" or (info or {}).get("running") else "down"
                 routers.add(aid)
     except Exception:
         pass

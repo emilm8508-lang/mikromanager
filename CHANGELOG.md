@@ -2,6 +2,13 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.94.15 — 2026-12-09
+- WAN links: an interface in the WAN list that is switched off on the router is now "disabled", not "down".
+  - Seen at a client: the main link of a branch router was kept disabled on purpose (the provider's router is not bridged, so the link could not be monitored). The agent showed it as "WAN down" for good: on the Devices page, on Central's WAN panel and in the MCP availability.
+  - Switching a link off (or on again) raises no "WAN down" / "WAN up" event. A link that was already down and is then switched off closes its open alert (a `wan_up` event with `switched_off`). After switching on, the next reading counts as usual.
+  - The device badge shows the worst of its WAN links (down, then up, then disabled); a disabled link is grey ("WAN switched off", 7 languages). The map does not draw it as a failed link. `GET /api/devices` `wan_status` can be `disabled`; Central's `wan_link_status` carries `status: disabled`.
+- Tests: `test_wan_disabled.py` (switching off is no failure, a down link switched off closes its alert, switched on but not running, the status views). Run: that file and `test_wan_management.py`, and `tsc -b`; the full suite was not run for this change. Not seen in a browser.
+
 ## 3.94.14 — 2026-12-07
 - Vulnerability scan: the last pass is kept and Central can see it.
   - Before, the time of the last scan lived only in the agent's memory. After a restart nobody could tell whether Sunday's scan ran: Central's AI connector had no time of the scan at all, and the coverage source "Vulnerability scan" had no reading until the next Sunday. A pass that failed looked the same as one that finished.
