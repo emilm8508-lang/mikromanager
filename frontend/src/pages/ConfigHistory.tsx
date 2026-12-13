@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, FileClock, RefreshCw, Trash2, Download } fro
 import { cfgApi, CfgDiff } from '../lib/api'
 import { useAgo } from '../components/SocBits'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -121,7 +122,7 @@ export function ConfigHistory() {
                 </div>
                 <div className="px-2 flex gap-1 justify-end" onClick={e => e.stopPropagation()}>
                   <button className="p-1 text-slate-400 hover:text-indigo-600 disabled:opacity-40" title={t('cfg.snapshotNow') as string} disabled={one.isPending} onClick={() => one.mutate(r.id)}><RefreshCw size={14} /></button>
-                  <button className="p-1 text-slate-400 hover:text-red-600" title={t('cfg.deleteHistory') as string} onClick={() => { if (confirm(t('cfg.deleteConfirm', { name: r.name }) as string)) del.mutate(r.id) }}><Trash2 size={14} /></button>
+                  <button className="p-1 text-slate-400 hover:text-red-600" title={t('cfg.deleteHistory') as string} onClick={async () => { if (await askConfirm(t('cfg.deleteConfirm', { name: r.name }) as string)) del.mutate(r.id) }}><Trash2 size={14} /></button>
                 </div>
               </div>
               {r.last_error && open === r.id && <div className="px-4 py-2 text-xs text-red-700 bg-red-50 break-words">{r.last_error}</div>}

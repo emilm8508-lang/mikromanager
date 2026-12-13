@@ -5,6 +5,7 @@ import { Sparkles, Send, Settings2, RotateCcw, Wrench } from 'lucide-react'
 import { aiApi, AiScope } from '../lib/api'
 import { cn } from '../lib/utils'
 import { McpConnector } from '../components/McpConnector'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -65,7 +66,7 @@ function SettingsPanel({ open, setOpen }: { open: boolean; setOpen: (v: boolean)
             <input type="password" autoComplete="off" value={key} onChange={e => mark(setKey)(e.target.value)} placeholder={(s.has_key ? t('ai.settings.keySet') : t('ai.settings.keyPlaceholder')) as string}
               className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-80 font-mono" />
             <button disabled={!key.trim() || save.isPending} onClick={() => save.mutate({ api_key: key.trim() })} className="px-3 py-1.5 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{t('ai.settings.saveKey')}</button>
-            {s.has_key && <button disabled={save.isPending} onClick={() => { if (confirm(t('ai.settings.removeKeyConfirm') as string)) save.mutate({ api_key: '' }) }} className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white hover:bg-slate-50">{t('ai.settings.removeKey')}</button>}
+            {s.has_key && <button disabled={save.isPending} onClick={async () => { if (await askConfirm(t('ai.settings.removeKeyConfirm') as string)) save.mutate({ api_key: '' }) }} className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white hover:bg-slate-50">{t('ai.settings.removeKey')}</button>}
             <span className="text-[11px] text-slate-400">{t('ai.settings.keyNote')}</span>
           </div>
           ) : (
@@ -73,7 +74,7 @@ function SettingsPanel({ open, setOpen }: { open: boolean; setOpen: (v: boolean)
             <input type="password" autoComplete="off" value={key} onChange={e => mark(setKey)(e.target.value)} placeholder={(s.has_openai_key ? t('ai.settings.keySet') : t('ai.settings.openaiKeyPlaceholder')) as string}
               className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-80 font-mono" />
             <button disabled={!key.trim() || save.isPending} onClick={() => save.mutate({ openai_key: key.trim() })} className="px-3 py-1.5 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">{t('ai.settings.saveKey')}</button>
-            {s.has_openai_key && <button disabled={save.isPending} onClick={() => { if (confirm(t('ai.settings.removeKeyConfirm') as string)) save.mutate({ openai_key: '' }) }} className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white hover:bg-slate-50">{t('ai.settings.removeKey')}</button>}
+            {s.has_openai_key && <button disabled={save.isPending} onClick={async () => { if (await askConfirm(t('ai.settings.removeKeyConfirm') as string)) save.mutate({ openai_key: '' }) }} className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 bg-white hover:bg-slate-50">{t('ai.settings.removeKey')}</button>}
             <span className="text-[11px] text-slate-400">{t('ai.settings.keyNote')}</span>
           </div>
           )}

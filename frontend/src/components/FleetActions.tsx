@@ -7,6 +7,7 @@ import { Button } from './ui/Button'
 import { Badge } from './ui/Badge'
 import { Play, ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const anyE = e as any
@@ -87,8 +88,8 @@ export function FleetActions({ devices }: { devices: FleetDeviceRow[] }) {
   const canRun = selected.size > 0 && reason.trim().length >= 3 && (action !== 'script' || script.trim().length > 0) && !start.isPending
   const enabled = runsData?.enabled !== false
 
-  const submit = () => {
-    if (!window.confirm(t('fleet.actions.confirm', { action: t(kinds.find(k => k[0] === action)![1]), count: selected.size }) as string)) return
+  const submit = async () => {
+    if (!await askConfirm(t('fleet.actions.confirm', { action: t(kinds.find(k => k[0] === action)![1]), count: selected.size }) as string)) return
     start.mutate()
   }
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Paperclip, Trash2, Upload } from 'lucide-react'
 import { procurementApi } from '../lib/api'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -30,7 +31,7 @@ export function Attachments({ kind, id, compact }: { kind: 'contract' | 'po' | '
         <div key={a.id} className="flex items-center gap-2">
           <a href={procurementApi.downloadUrl(a.id)} className="text-indigo-600 hover:underline truncate">{a.filename}</a>
           <span className="text-slate-400">{size(a.size)} · {new Date(a.at).toLocaleDateString()}{a.by ? ` · ${a.by}` : ''}</span>
-          <button onClick={() => { if (window.confirm(`${t('proc.removeFile')}: ${a.filename}?`)) del.mutate(a.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={12} /></button>
+          <button onClick={async () => { if (await askConfirm(`${t('proc.removeFile')}: ${a.filename}?`)) del.mutate(a.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={12} /></button>
         </div>
       ))}
       <input ref={input} type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.odt,.ods,.msg,.eml"

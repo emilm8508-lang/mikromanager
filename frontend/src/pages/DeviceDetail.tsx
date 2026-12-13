@@ -10,6 +10,7 @@ import { cn } from '../lib/utils'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import { cleanVersion } from '../lib/version'
+import { askConfirm } from '../lib/dialogs'
 
 function errorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
@@ -154,11 +155,11 @@ function FirmwareTab({ deviceId }: { deviceId: number }) {
         <Button variant="secondary" onClick={() => doBackup.mutate()} disabled={doBackup.isPending || inProgress}>
           {t('firmware.backup')}
         </Button>
-        <Button variant="danger" onClick={() => {
+        <Button variant="danger" onClick={async () => {
           const msg = backupBeforeUpgrade
             ? t('firmware.upgradeConfirmWithBackup') as string
             : t('firmware.upgradeConfirm') as string
-          if (confirm(msg)) doUpgrade.mutate()
+          if (await askConfirm(msg)) doUpgrade.mutate()
         }} disabled={doUpgrade.isPending || inProgress}>
           <Download size={13} />
           {t('firmware.upgrade')}

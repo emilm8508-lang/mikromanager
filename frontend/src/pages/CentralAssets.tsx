@@ -10,6 +10,7 @@ import { RiskDetail, RISK_LEVELS } from '../components/SocBits'
 import { TenantBadge } from '../components/ui/TenantBadge'
 import { Boxes, ArrowUp, ArrowDown, X, Download, RotateCcw, Loader2, Play, Power, PowerOff, Camera } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 type Part = { tenant: string; lastSeen: string | null; assets: NonNullable<Awaited<ReturnType<typeof centralApi.assetsStatusAll>>['tenants'][number]['assets']> }
 export type Row = AssetsPublicRow & { tenant: string }
@@ -96,7 +97,7 @@ function AssetEdit({ row, dups }: { row: Row; dups: AssetsDupGroup[] }) {
   const id = row.id
   const mine = dups.filter(g => id != null && g.ids.includes(id))
   const send = async (op: CentralAssetOp, confirmKey?: string) => {
-    if (confirmKey && !window.confirm(t(confirmKey) as string)) return
+    if (confirmKey && !await askConfirm(t(confirmKey) as string)) return
     setBusy(true); setMsg(null)
     try { await centralApi.requestAssetOp(row.tenant, op); setMsg({ ok: true, text: t('assetsCentral.requested') as string }) }
     catch (e) { setMsg({ ok: false, text: (e as Error).message }) }
@@ -181,10 +182,10 @@ function DupList({ parts, onDone }: { parts: Part[]; onDone: () => void }) {
   const groups = parts.flatMap(p => (p.assets.dups ?? []).map(g => ({ ...g, tenant: p.tenant })))
   if (groups.length === 0) return null
   const send = async (key: string, tenant: string, op: CentralAssetOp, confirmKey?: string) => {
-    if (confirmKey && !window.confirm(t(confirmKey) as string)) return
+    if (confirmKey && !await askConfirm(t(confirmKey) as string)) return
     setBusy(key)
     try { await centralApi.requestAssetOp(tenant, op); setDone(d => new Set(d).add(key)); onDone() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusy(null) }
   }
   return (
@@ -256,10 +257,10 @@ export function AssetDrawer({ row, onClose }: { row: Row; onClose: () => void })
     catch (e) { setMsg({ ok: false, text: (e as Error).message }) }
     finally { setBusy(null) }
   }
-  const reasonFor = (key: string) => {
-    const r = window.prompt(t(key) as string)
+  const reasonFor = async (key: string) => {
+    const r = await askText(t(key) as string)
     if (r === null) return null
-    if (!r.trim()) { alert(t('assets.act.reasonRequired') as string); return null }
+    if (!r.trim()) { showMessage(t('assets.act.reasonRequired') as string); return null }
     return r.trim()
   }
   const fact = (label: string, value: React.ReactNode) => (
@@ -342,13 +343,13 @@ export function AssetDrawer({ row, onClose }: { row: Row; onClose: () => void })
                 {!x.m && <p className="text-xs text-slate-500">{t('assetsCentral.needManage')}</p>}
                 {x.ws && <p className="text-xs text-slate-500">{t('assets.act.workstationNote')}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" disabled={!x.m || x.ws || busy !== null} onClick={() => {
-                    if (!confirm(t('assets.act.confirmInstall', { name: row.n }) as string)) return
+                  <Button size="sm" variant="secondary" disabled={!x.m || x.ws || busy !== null} onClick={async () => {
+                    if (!await askConfirm(t('assets.act.confirmInstall', { name: row.n }) as string)) return
                     if (x.k === 'linux') { send('install', () => centralApi.requestLinuxAptUpgrade(row.tenant, x.id)); return }
-                    const reason = reasonFor('assets.act.reasonPromptUpdate'); if (reason) send('install', () => centralApi.requestWindowsUpdate(row.tenant, x.id, reason))
+                    const reason = await reasonFor('assets.act.reasonPromptUpdate'); if (reason) send('install', () => centralApi.requestWindowsUpdate(row.tenant, x.id, reason))
                   }}>{busy === 'install' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} {t('assets.act.install')}</Button>
-                  <Button size="sm" variant="danger" disabled={!x.m || busy !== null} onClick={() => {
-                    const reason = reasonFor('assets.act.reasonPromptRestart'); if (!reason) return
+                  <Button size="sm" variant="danger" disabled={!x.m || busy !== null} onClick={async () => {
+                    const reason = await reasonFor('assets.act.reasonPromptRestart'); if (!reason) return
                     send('restart', () => x.k === 'linux' ? centralApi.requestLinuxRestart(row.tenant, x.id, reason) : centralApi.requestWindowsRestart(row.tenant, x.id, reason))
                   }}>{busy === 'restart' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} {t('assets.act.restart')}</Button>
                 </div>
@@ -362,9 +363,9 @@ export function AssetDrawer({ row, onClose }: { row: Row; onClose: () => void })
                     const running = /running/i.test(x.st ?? ''), off = /^off/i.test(x.st ?? '')
                     const disabled = busy !== null || (kind === 'start' ? running : (kind === 'checkpoint' ? false : off))
                     return (
-                      <Button key={kind} size="sm" variant={kind === 'poweroff' ? 'danger' : 'secondary'} disabled={disabled} onClick={() => {
-                        if (conf && !confirm(t(`assets.act.${conf}`, { name: row.n }) as string)) return
-                        const reason = reasonFor('assets.act.vmReasonPrompt'); if (!reason) return
+                      <Button key={kind} size="sm" variant={kind === 'poweroff' ? 'danger' : 'secondary'} disabled={disabled} onClick={async () => {
+                        if (conf && !await askConfirm(t(`assets.act.${conf}`, { name: row.n }) as string)) return
+                        const reason = await reasonFor('assets.act.vmReasonPrompt'); if (!reason) return
                         send(kind, () => centralApi.requestHypervVmAction(row.tenant, x.id, kind as HypervActionKind, reason))
                       }}>{busy === kind ? <Loader2 size={13} className="animate-spin" /> : <Icon size={13} />} {t(`assets.act.${label}`)}</Button>
                     )
@@ -375,12 +376,12 @@ export function AssetDrawer({ row, onClose }: { row: Row; onClose: () => void })
             {x && x.k === 'device' && (
               <>
                 <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={backup} onChange={e => setBackup(e.target.checked)} className="rounded border-slate-300" /> {t('assets.act.fwBackup')}</label>
-                <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => {
-                  if (!confirm(t('assets.act.fwConfirm', { name: row.n }) as string)) return
+                <Button size="sm" variant="secondary" disabled={busy !== null} onClick={async () => {
+                  if (!await askConfirm(t('assets.act.fwConfirm', { name: row.n }) as string)) return
                   send('fw', () => centralApi.requestFirmwareUpgrade(row.tenant, x.id, backup))
                 }}>{busy === 'fw' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} {t('assets.act.fwUpgrade')}</Button>
-                <Button size="sm" variant="danger" disabled={busy !== null} onClick={() => {
-                  const reason = reasonFor('assets.act.reasonPromptRestart'); if (!reason) return
+                <Button size="sm" variant="danger" disabled={busy !== null} onClick={async () => {
+                  const reason = await reasonFor('assets.act.reasonPromptRestart'); if (!reason) return
                   send('reboot', () => centralApi.requestDeviceReboot(row.tenant, x.id, reason))
                 }}>{busy === 'reboot' ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} {t('assets.act.reboot')}</Button>
               </>
@@ -407,13 +408,13 @@ function CentralBulkBar({ rows, onClear }: { rows: Row[]; onClear: () => void })
   const run = async (key: 'install' | 'restart') => {
     const targets = rows.filter(r => r.x && (key === 'restart' ? true : r.x.k !== 'device' && !r.x.ws && r.x.m))
     if (targets.length === 0) { setMsg({ ok: false, text: t('assetsCentral.bulkNothing') as string }); return }
-    if (!confirm(t(key === 'install' ? 'assetsCentral.bulkConfirmInstall' : 'assetsCentral.bulkConfirmRestart', { count: targets.length, clients: tenants }) as string)) return
+    if (!await askConfirm(t(key === 'install' ? 'assetsCentral.bulkConfirmInstall' : 'assetsCentral.bulkConfirmRestart', { count: targets.length, clients: tenants }) as string)) return
     const needReason = key === 'restart' || targets.some(r => r.x!.k === 'windows')
     let reason = ''
     if (needReason) {
-      const r = window.prompt(t(key === 'restart' ? 'assets.act.reasonPromptRestart' : 'assets.act.reasonPromptUpdate') as string)
+      const r = await askText(t(key === 'restart' ? 'assets.act.reasonPromptRestart' : 'assets.act.reasonPromptUpdate') as string)
       if (r === null) return
-      if (!r.trim()) { alert(t('assets.act.reasonRequired') as string); return }
+      if (!r.trim()) { showMessage(t('assets.act.reasonRequired') as string); return }
       reason = r.trim()
     }
     setBusy(key); setMsg(null)

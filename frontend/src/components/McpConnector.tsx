@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Plug, ClipboardCopy, Check, ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
 import { centralApi } from '../lib/api'
+import { askConfirm } from '../lib/dialogs'
 
 // Central's AI connector (ovh/mcp.php + oauth.php): the person adds Central to their own Claude / ChatGPT as a custom connector and
 // signs in with their Central account; the model of their subscription then reads Central through read-only tools. This card gives
@@ -82,7 +83,7 @@ export function McpConnector() {
                         <td className="py-1.5 pr-3"><div className="font-medium">{c.client || t('mcp.unnamed')}</div><div className="text-slate-400">{c.host}</div></td>
                         <td className="pr-3">{c.user}</td><td className="pr-3">{when(c.since)}</td><td className="pr-3">{when(c.last_used)}</td><td className="pr-3">{when(c.until)}</td>
                         <td className="text-right">
-                          <button disabled={revoke.isPending} onClick={() => { if (confirm(t('mcp.revokeConfirm') as string)) revoke.mutate(c.id) }}
+                          <button disabled={revoke.isPending} onClick={async () => { if (await askConfirm(t('mcp.revokeConfirm') as string)) revoke.mutate(c.id) }}
                             className="inline-flex items-center gap-1 text-red-700 border border-red-200 rounded px-2 py-1 hover:bg-red-50 disabled:opacity-50">
                             <Trash2 size={12} /> {t('mcp.revoke')}
                           </button>

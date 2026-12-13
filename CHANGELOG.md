@@ -2,6 +2,12 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.95.1 — 2026-12-13
+- The app's own confirm, question and message dialogs replace the browser's `window.confirm` / `prompt` / `alert` everywhere (`frontend/src/lib/dialogs.tsx`, 36 pages and components).
+  - Seen: after ticking the browser's "prevent this page from creating additional dialogs", Central's update and restart commands silently did nothing. From then on the browser answers every `confirm` with "no" and every `prompt` with "cancel" without showing anything, until the tab is closed. The app's dialogs cannot be switched off that way.
+  - Same texts as before. Yes / No for a confirmation, Cancel / OK for a question (the reason of a restart or update, a new name, a new password, the last one masked), OK for a message. Enter confirms, Escape cancels. Several dialogs in a row are shown one after another.
+  - Not checked in a browser (the local preview needs a login with MFA); TypeScript build passes.
+
 ## 3.95 — 2026-12-13
 - Dell warranty from Dell TechDirect: the end of the warranty and the ship date of every Dell asset, by its service tag, written on the asset card (`services/dell_warranty.py`).
   - Set up on the Central page, agent tab, "Dell warranties (TechDirect)": the client ID and client secret of a TechDirect account with access to the Warranty API (Dell approves the request by hand). The secret is kept encrypted like the other connector secrets and is re-encrypted on key rotation. "Test connection" only gets a token.

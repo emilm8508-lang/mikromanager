@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { VulnScanStatusPanel } from '../components/VulnScanStatusPanel'
 import { healthBadgeVariant, VENDOR_LABELS, COMPONENT_ICONS, ComponentTile, DELL_COMPONENT_KEYS } from '../components/DellHealthTile'
 import { DellServerDetail, DellSummaryStats } from '../components/DellServerDetail'
+import { askConfirm } from '../lib/dialogs'
 
 interface DellScanEvent {
   type: 'phase' | 'progress' | 'done' | 'result' | 'error'
@@ -345,7 +346,7 @@ function ServerCard({ server, onEdit }: { server: DellServerOut; onEdit: () => v
           <Button size="sm" variant="secondary" onClick={() => setShowSel(s => !s)}>
             {showSel ? <ChevronUp size={12} /> : <ChevronDown size={12} />} {t('dell.selToggle')}
           </Button>
-          <Button size="sm" variant="danger" onClick={() => { if (confirm(t('dell.deleteConfirm') as string)) remove.mutate() }}>
+          <Button size="sm" variant="danger" onClick={async () => { if (await askConfirm(t('dell.deleteConfirm') as string)) remove.mutate() }}>
             <Trash2 size={12} />
           </Button>
         </div>

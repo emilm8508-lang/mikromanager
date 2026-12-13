@@ -6,6 +6,7 @@ import { TypeIcon } from './AssetBits'
 import { Button } from './ui/Button'
 import { Rows3, Plus, Pencil, Trash2, GripVertical, Sparkles, X } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 const DEFAULT_H: Partial<Record<AssetType, number>> = { network: 1, server: 2, printer: 2 }
 const MANUAL: Array<{ kind: string; h: number }> = [
@@ -101,7 +102,7 @@ export function RackWorkspace({ racks, rackId, onRackId, rack, palette, paletteL
           )}
           <Button size="sm" variant="secondary" onClick={() => setForm({ id: null, name: '', location: '', units: '42', notes: '' })}><Plus size={13} /> {t('racks.newRack')}</Button>
           {cur && <Button size="sm" variant="ghost" onClick={() => setForm({ id: cur.id, name: cur.name, location: cur.location ?? '', units: String(cur.units), notes: cur.notes ?? '' })}><Pencil size={13} /> {t('racks.editRack')}</Button>}
-          {cur && <Button size="sm" variant="ghost" onClick={() => { if (confirm(t('racks.deleteRackConfirm', { name: cur.name }) as string)) void run(() => ops.removeRack(cur.id)) }}><Trash2 size={13} /> {t('racks.deleteRack')}</Button>}
+          {cur && <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(t('racks.deleteRackConfirm', { name: cur.name }) as string)) void run(() => ops.removeRack(cur.id)) }}><Trash2 size={13} /> {t('racks.deleteRack')}</Button>}
           {toolbar}
         </div>
       </div>
@@ -220,7 +221,7 @@ function ItemEditor({ rack, item, ops, run, onGone }: { rack: RackView; item: Ra
           <label className="text-xs text-slate-500 block">{t('racks.portCount')}
             <input type="number" min={0} max={96} defaultValue={item.portCount ?? 0} onBlur={e => void run(() => ops.updateItem(item.id, { port_count: Number(e.target.value) || 0 }))} className={inp} /></label>
         )}
-        <Button size="sm" variant="ghost" onClick={() => { if (confirm(t('racks.removeItemConfirm') as string)) void run(async () => { await ops.removeItem(item.id); onGone() }) }}><Trash2 size={13} /> {t('racks.removeItem')}</Button>
+        <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(t('racks.removeItemConfirm') as string)) void run(async () => { await ops.removeItem(item.id); onGone() }) }}><Trash2 size={13} /> {t('racks.removeItem')}</Button>
       </section>
 
       <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">

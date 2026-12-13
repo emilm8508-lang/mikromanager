@@ -7,6 +7,7 @@ import { TYPE_COLOR, TYPE_ORDER } from './AssetBits'
 import { Button } from './ui/Button'
 import { cn } from '../lib/utils'
 import { isDark } from '../lib/theme'
+import { askText } from '../lib/dialogs'
 
 // The map of the whole network: nodes are the assets, edges what the devices report (LLDP, the port a MAC was learned on, the subnet).
 // Shared by the agent page and Central. Layouts: hierarchical (the levels come from the server: Internet, routers, switches, clients)
@@ -126,11 +127,11 @@ export function NetworkGraph({ nodes, edges, assetHref, onRename, height = '70vh
       })
     })
     network.on('click', params => { const id = params.nodes?.[0]; setPicked(id == null ? null : nodes.find(n => String(n.id) === String(id)) ?? null) })
-    network.on('doubleClick', params => {
+    network.on('doubleClick', async params => {
       const id = params.nodes?.[0]
       const n = nodes.find(x => String(x.id) === String(id))
       if (n && onRename && typeof n.id === 'number' && n.type !== 'subnet') {
-        const name = window.prompt(t('netmap.rename') as string, n.name)
+        const name = await askText(t('netmap.rename') as string, n.name)
         if (name && name.trim() && name !== n.name) onRename(n.id, name.trim())
       }
     })

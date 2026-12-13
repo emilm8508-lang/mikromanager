@@ -19,6 +19,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { formatBytes } from '../lib/utils'
 import { HostLink } from '../components/HostLink'
+import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 interface ScanProgressEvent {
   type: 'phase' | 'progress' | 'done' | 'result' | 'error'
@@ -270,10 +271,10 @@ function HostCard({ host, selected, onToggleSelect, onRunScript }: {
     onSuccess: () => setPolling(true),
   })
 
-  const askReasonAndRun = (mutate: (reason: string) => void, promptKey: string) => {
-    const reason = window.prompt(t(promptKey) as string)
+  const askReasonAndRun = async (mutate: (reason: string) => void, promptKey: string) => {
+    const reason = await askText(t(promptKey) as string)
     if (reason === null) return
-    if (!reason.trim()) { alert(t('linux.reasonRequired') as string); return }
+    if (!reason.trim()) { showMessage(t('linux.reasonRequired') as string); return }
     mutate(reason.trim())
   }
 
@@ -337,14 +338,14 @@ function HostCard({ host, selected, onToggleSelect, onRunScript }: {
               <Button size="sm" variant="secondary" onClick={() => runCheck.mutate()} disabled={!isSupported || !!inProgress}>
                 <RefreshCw size={12} className={inProgress ? 'animate-spin' : ''} /> {t('linux.checkUpdates')}
               </Button>
-              <Button size="sm" variant="danger" onClick={() => {
-                if (confirm(t('linux.upgradeConfirm', { ip: host.ip }) as string)) runUpgrade.mutate()
+              <Button size="sm" variant="danger" onClick={async () => {
+                if (await askConfirm(t('linux.upgradeConfirm', { ip: host.ip }) as string)) runUpgrade.mutate()
               }} disabled={!isSupported || !!inProgress}>
                 <Download size={12} /> {t('linux.upgradeNow')}
               </Button>
               <Button size="sm" variant="danger"
-                onClick={() => askReasonAndRun(reason => {
-                  if (confirm(t('linux.restartConfirm', { ip: host.ip }) as string)) runRestart.mutate(reason)
+                onClick={() => askReasonAndRun(async reason => {
+                  if (await askConfirm(t('linux.restartConfirm', { ip: host.ip }) as string)) runRestart.mutate(reason)
                 }, 'linux.reasonPromptRestart')}
                 disabled={!!inProgress}>
                 <Power size={12} /> {t('linux.restartNow')}
@@ -473,8 +474,8 @@ export function LinuxHosts() {
               {managedApt.length > 1 && (
                 <Button
                   size="sm" variant="secondary"
-                  onClick={() => {
-                    if (confirm(t('linux.upgradeAllConfirm', { count: managedApt.length }) as string)) {
+                  onClick={async () => {
+                    if (await askConfirm(t('linux.upgradeAllConfirm', { count: managedApt.length }) as string)) {
                       upgradeAll.mutate(managedApt.map(h => h.id))
                     }
                   }}

@@ -6,6 +6,7 @@ import { VENDOR_LABELS, COMPONENT_ICONS, ComponentTile, DELL_COMPONENT_KEYS } fr
 import { DellServerDetail, DellSummaryStats } from '../components/DellServerDetail'
 import { Modal } from '../components/ui/Modal'
 import { HostUtilizationRow, UtilizationTile, temperatureColor } from '../components/UtilizationTile'
+import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 function formatDate(iso: string): string {
   try {
@@ -59,7 +60,7 @@ function ChannelsPanel({ onChange }: { onChange: () => void }) {
       await reload()
       onChange()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setSubmitting(false)
     }
@@ -83,13 +84,13 @@ function ChannelsPanel({ onChange }: { onChange: () => void }) {
   }
 
   const del = async (id: number, name: string) => {
-    if (!confirm(t('alerts.confirmDeleteChannel', { name }) as string)) return
+    if (!await askConfirm(t('alerts.confirmDeleteChannel', { name }) as string)) return
     try {
       await centralApi.alertChannelDelete(id)
       await reload()
       onChange()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     }
   }
 
@@ -98,7 +99,7 @@ function ChannelsPanel({ onChange }: { onChange: () => void }) {
       await centralApi.alertChannelToggle(id)
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     }
   }
 
@@ -273,9 +274,9 @@ function RulesPanel({ channels, tenants }: { channels: AlertChannel[]; tenants: 
   }
 
   const submit = async () => {
-    if (selectedChannels.length === 0) { alert(t('alerts.selectChannel')); return }
+    if (selectedChannels.length === 0) { showMessage(t('alerts.selectChannel')); return }
     const routeSlug = route.trim().toLowerCase()
-    if (eventType === '__route' && !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(routeSlug)) { alert(t('alerts.routeInvalid')); return }
+    if (eventType === '__route' && !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(routeSlug)) { showMessage(t('alerts.routeInvalid')); return }
     setSubmitting(true)
     try {
       const payload = {
@@ -294,21 +295,21 @@ function RulesPanel({ channels, tenants }: { channels: AlertChannel[]; tenants: 
       resetForm()
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setSubmitting(false)
     }
   }
 
   const del = async (id: number) => {
-    if (!confirm(t('alerts.confirmDeleteRule') as string)) return
+    if (!await askConfirm(t('alerts.confirmDeleteRule') as string)) return
     try { await centralApi.alertRuleDelete(id); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const toggle = async (id: number) => {
     try { await centralApi.alertRuleToggle(id); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const toggleChannel = (id: number) => {
@@ -646,7 +647,7 @@ function EdgeMonitoringPanel({ channels, tenants }: { channels: AlertChannel[]; 
       setEditing(prev => { const c = { ...prev }; delete c[d.id]; return c })
       await reload()
     } catch (err) {
-      alert((err as Error).message)
+      showMessage((err as Error).message)
     } finally {
       setBusy(null)
     }
@@ -654,12 +655,12 @@ function EdgeMonitoringPanel({ channels, tenants }: { channels: AlertChannel[]; 
 
   const toggle = async (d: EdgeDevice) => {
     if (!d.enabled && d.channel_ids.length === 0) {
-      alert(t('edge.needChannelBeforeEnable'))
+      showMessage(t('edge.needChannelBeforeEnable'))
       return
     }
     setBusy(d.id)
     try { await centralApi.edgeDeviceToggle(d.id); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusy(null) }
   }
 
@@ -670,9 +671,9 @@ function EdgeMonitoringPanel({ channels, tenants }: { channels: AlertChannel[]; 
       await reload()
       const ok = r.result.ok
       const label = ok ? t('edge.checkOk') : t('edge.checkFail')
-      alert(`${label}\n\n${r.result.detail}`)
+      showMessage(`${label}\n\n${r.result.detail}`)
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusy(null)
     }
@@ -694,16 +695,16 @@ function EdgeMonitoringPanel({ channels, tenants }: { channels: AlertChannel[]; 
       await Promise.all(targets.map(d => centralApi.edgeDeviceCheckNow(d.id)))
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusyAll(false)
     }
   }
 
   const del = async (d: EdgeDevice) => {
-    if (!confirm(t('edge.confirmDelete', { name: d.name }) as string)) return
+    if (!await askConfirm(t('edge.confirmDelete', { name: d.name }) as string)) return
     try { await centralApi.edgeDeviceDelete(d.id); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const toggleNewChannel = (id: number) => {
@@ -712,7 +713,7 @@ function EdgeMonitoringPanel({ channels, tenants }: { channels: AlertChannel[]; 
 
   const addManual = async () => {
     if (!newTenant || !newName.trim() || !newIp.trim()) return
-    if (newChannels.length === 0) { alert(t('edge.needChannelBeforeEnable')); return }
+    if (newChannels.length === 0) { showMessage(t('edge.needChannelBeforeEnable')); return }
     setAdding(true)
     try {
       await centralApi.edgeDeviceAdd({
@@ -727,7 +728,7 @@ function EdgeMonitoringPanel({ channels, tenants }: { channels: AlertChannel[]; 
       setNewTenant(''); setNewName(''); setNewIp(''); setNewPort(''); setNewInterval(15); setNewChannels([])
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setAdding(false)
     }
@@ -1046,7 +1047,7 @@ function SupplyChainCentralPanel() {
       await centralApi.requestSupplyChainScan(tenant)
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusy(null)
     }
@@ -1064,7 +1065,7 @@ function SupplyChainCentralPanel() {
       await Promise.all(targets.map(tn => centralApi.requestSupplyChainScan(tn)))
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusy(null)
     }
@@ -1193,7 +1194,7 @@ export function LinuxCentralPanel() {
   const scanNow = async (tenant: string) => {
     setBusyScan(tenant)
     try { await centralApi.requestLinuxScan(tenant); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyScan(null) }
   }
 
@@ -1208,7 +1209,7 @@ export function LinuxCentralPanel() {
       await Promise.all(targets.map(tn => centralApi.requestLinuxScan(tn)))
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusyScan(null)
     }
@@ -1218,18 +1219,18 @@ export function LinuxCentralPanel() {
     const key = `${tenant}:${hostId}`
     setBusyUpgrade(key)
     try { await centralApi.requestLinuxAptUpgrade(tenant, hostId); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyUpgrade(null) }
   }
 
   const restartNow = async (tenant: string, hostId: number) => {
-    const reason = window.prompt(t('linuxCentral.reasonPromptRestart') as string)
+    const reason = await askText(t('linuxCentral.reasonPromptRestart') as string)
     if (reason === null) return
-    if (!reason.trim()) { alert(t('linuxCentral.reasonRequired') as string); return }
+    if (!reason.trim()) { showMessage(t('linuxCentral.reasonRequired') as string); return }
     const key = `${tenant}:${hostId}`
     setBusyAction(key)
     try { await centralApi.requestLinuxRestart(tenant, hostId, reason.trim()); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyAction(null) }
   }
 
@@ -1403,7 +1404,7 @@ export function WindowsCentralPanel() {
   const scanNow = async (tenant: string) => {
     setBusyScan(tenant)
     try { await centralApi.requestWindowsScan(tenant); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyScan(null) }
   }
 
@@ -1415,38 +1416,38 @@ export function WindowsCentralPanel() {
       await Promise.all(targets.map(tn => centralApi.requestWindowsScan(tn)))
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusyScan(null)
     }
   }
 
   const updateNow = async (tenant: string, hostId: number) => {
-    const reason = window.prompt(t('windowsCentral.reasonPromptUpdate') as string)
+    const reason = await askText(t('windowsCentral.reasonPromptUpdate') as string)
     if (reason === null) return
-    if (!reason.trim()) { alert(t('windowsCentral.reasonRequired') as string); return }
+    if (!reason.trim()) { showMessage(t('windowsCentral.reasonRequired') as string); return }
     const key = `${tenant}:${hostId}`
     setBusyAction(key)
     try { await centralApi.requestWindowsUpdate(tenant, hostId, reason.trim()); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyAction(null) }
   }
 
   const restartNow = async (tenant: string, hostId: number) => {
-    const reason = window.prompt(t('windowsCentral.reasonPromptRestart') as string)
+    const reason = await askText(t('windowsCentral.reasonPromptRestart') as string)
     if (reason === null) return
-    if (!reason.trim()) { alert(t('windowsCentral.reasonRequired') as string); return }
+    if (!reason.trim()) { showMessage(t('windowsCentral.reasonRequired') as string); return }
     const key = `${tenant}:${hostId}`
     setBusyAction(key)
     try { await centralApi.requestWindowsRestart(tenant, hostId, reason.trim()); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyAction(null) }
   }
 
   const toggleManage = async (tenant: string, enabled: boolean) => {
     setBusyToggle(tenant)
     try { await centralApi.requestWindowsManageToggle(tenant, enabled); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyToggle(null) }
   }
 
@@ -1887,7 +1888,7 @@ export function PhysicalServersPanel() {
     const key = `${tenant}:${serverId}`
     setBusyCheck(key)
     try { await centralApi.requestDellCheck(tenant, serverId); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
     finally { setBusyCheck(null) }
   }
 
@@ -1902,7 +1903,7 @@ export function PhysicalServersPanel() {
       await Promise.all(targets.map(({ tenant, server }) => centralApi.requestDellCheck(tenant, server.id)))
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusyCheck(null)
     }

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, FileSignature, Pencil, Plus, Trash2 } from '
 import { assetsApi, licensesApi, procurementApi, ContractRow, OrderRow, VendorRow } from '../lib/api'
 import { Attachments } from '../components/Attachments'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -120,7 +121,7 @@ function Contracts({ rows, vendors }: { rows: ContractRow[]; vendors: VendorRow[
                 <Pill s={t(`proc.cstatus.${c.status}`)} tone={CSTATUS[c.status]} />
                 <span className="flex gap-2" onClick={e => e.stopPropagation()}>
                   <button title={t('proc.edit') as string} onClick={() => setEdit({ id: c.id, init: { title: c.title, kind: c.kind, number: c.number ?? '', vendor_id: c.vendor_id ? String(c.vendor_id) : '', start_at: c.start_at ?? '', end_at: c.end_at ?? '', notice_days: c.notice_days == null ? '' : String(c.notice_days), value: c.value == null ? '' : String(c.value), currency: c.currency ?? '', auto_renew: c.auto_renew, owner: c.owner ?? '', notes: c.notes ?? '', asset_ids: c.assets.map(a => a.id), license_ids: c.licenses.map(l => l.id) } })} className="text-slate-400 hover:text-indigo-600"><Pencil size={14} /></button>
-                  <button title={t('proc.remove') as string} onClick={() => { if (window.confirm(`${t('proc.remove')}: ${c.title}?`)) del.mutate(c.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
+                  <button title={t('proc.remove') as string} onClick={async () => { if (await askConfirm(`${t('proc.remove')}: ${c.title}?`)) del.mutate(c.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
                 </span>
               </div>
               {open === c.id && (
@@ -227,11 +228,11 @@ function Orders({ rows, vendors }: { rows: OrderRow[]; vendors: VendorRow[] }) {
                 <Pill s={t(`proc.ostatus.${o.status}`)} tone={OSTATUS[o.status]} />
                 <span className="flex gap-1.5" onClick={e => e.stopPropagation()}>
                   {o.next.map(s => (
-                    <button key={s} disabled={move.isPending} onClick={() => { if (s !== 'received' || window.confirm(t('proc.receiveConfirm') as string)) move.mutate({ id: o.id, status: s }) }}
+                    <button key={s} disabled={move.isPending} onClick={async () => { if (s !== 'received' || await askConfirm(t('proc.receiveConfirm') as string)) move.mutate({ id: o.id, status: s }) }}
                       className={cn('text-xs border rounded-lg px-2 py-0.5', s === 'cancelled' ? 'border-slate-300 text-slate-500' : 'border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100')}>{t(`proc.to.${s}`)}</button>
                   ))}
                   {(o.status === 'draft' || o.status === 'approved') && <button title={t('proc.edit') as string} onClick={() => setEdit({ id: o.id, init: { number: o.number, vendor_id: o.vendor_id ? String(o.vendor_id) : '', currency: o.currency ?? '', notes: o.notes ?? '', items: o.items.map(i => ({ description: i.description, kind: i.kind, qty: String(i.qty), unit_price: i.unit_price == null ? '' : String(i.unit_price), asset_type: i.asset_type ?? 'other', model: i.model ?? '', license_id: i.license_id ? String(i.license_id) : '' })) } })} className="text-slate-400 hover:text-indigo-600"><Pencil size={14} /></button>}
-                  {(o.status === 'draft' || o.status === 'cancelled') && <button title={t('proc.remove') as string} onClick={() => { if (window.confirm(`${t('proc.remove')}: ${o.number}?`)) del.mutate(o.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>}
+                  {(o.status === 'draft' || o.status === 'cancelled') && <button title={t('proc.remove') as string} onClick={async () => { if (await askConfirm(`${t('proc.remove')}: ${o.number}?`)) del.mutate(o.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>}
                 </span>
               </div>
               {open === o.id && (
@@ -284,7 +285,7 @@ function Vendors({ rows }: { rows: VendorRow[] }) {
               <span className="text-xs text-slate-500 flex-1 truncate">{[v.contact, v.email, v.phone, v.website].filter(Boolean).join(' · ')}</span>
               <span className="text-xs text-slate-400">{t('proc.vendorCounts', { c: v.contracts, o: v.orders })}</span>
               <button onClick={() => setF({ id: v.id, name: v.name, contact: v.contact ?? '', email: v.email ?? '', phone: v.phone ?? '', website: v.website ?? '', notes: v.notes ?? '' })} className="text-slate-400 hover:text-indigo-600"><Pencil size={14} /></button>
-              <button onClick={() => { if (window.confirm(`${t('proc.remove')}: ${v.name}?`)) del.mutate(v.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
+              <button onClick={async () => { if (await askConfirm(`${t('proc.remove')}: ${v.name}?`)) del.mutate(v.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
             </div>
           ))}
         </div>

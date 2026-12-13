@@ -10,6 +10,7 @@ import { api, systemApi, authApi, MfaSetupInfo, uiMode, UiMode } from '../lib/ap
 import { useAuth } from '../pages/Login'
 import { Modal } from './ui/Modal'
 import { Input } from './ui/Input'
+import { askConfirm } from '../lib/dialogs'
 
 function formatMinutes(min: number): string {
   if (min < 60) return `${min} min`
@@ -185,8 +186,8 @@ function ShowSecretModal({ open, onClose }: { open: boolean; onClose: () => void
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (confirm(t('auth.mfaRegenerateConfirm') as string)) regenerate.mutate()
+                  onClick={async () => {
+                    if (await askConfirm(t('auth.mfaRegenerateConfirm') as string)) regenerate.mutate()
                   }}
                   disabled={regenerate.isPending}
                   className="text-xs text-red-600 hover:underline"
@@ -595,9 +596,9 @@ function SelfUpdatePanel() {
 
   const inProgress = updaterStatus?.in_progress === true
 
-  const handleClick = () => {
+  const handleClick = async () => {
     if (inProgress) return
-    if (!confirm(t('sidebar.updateConfirm') as string)) return
+    if (!await askConfirm(t('sidebar.updateConfirm') as string)) return
     trigger.mutate()
   }
 

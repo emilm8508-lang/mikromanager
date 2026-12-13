@@ -19,6 +19,7 @@ import { UsersPanel } from './CentralUsers'
 import { Modal } from '../components/ui/Modal'
 import { NvdKeyPanel } from '../components/NvdKeyPanel'
 import { DellWarrantyPanel } from '../components/DellWarrantyPanel'
+import { askConfirm, showMessage } from '../lib/dialogs'
 
 function formatAge(sec: number | null): string {
   if (sec === null || sec === undefined) return '—'
@@ -1196,7 +1197,7 @@ function BackupsModal({ tenant, open, onClose }: { tenant: string; open: boolean
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setDownloadingId(null)
     }
@@ -1613,7 +1614,7 @@ function UsageBar() {
     'text-slate-700'
 
   const handleCleanup = async () => {
-    if (!confirm(t('central.cleanupConfirm') as string)) return
+    if (!await askConfirm(t('central.cleanupConfirm') as string)) return
     setCleaning(true)
     try {
       await centralApi.cleanup(20)

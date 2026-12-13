@@ -6,6 +6,7 @@ import { Button } from './ui/Button'
 import { Badge } from './ui/Badge'
 import { Editor, emptyGroup, scheduleText } from './FleetGroups'
 import { Plus, Play, Pencil, Trash2 } from 'lucide-react'
+import { askConfirm } from '../lib/dialogs'
 
 type TenantFleet = { tenant: string; lastSeen: string | null; fleet: FleetOverview }
 
@@ -123,8 +124,8 @@ export function CentralFleetGroups({ rows, tenantFilter, groups, onChanged }: {
               </div>
               <div className="flex items-center gap-1">
                 <Button size="sm" variant="secondary"
-                  onClick={() => {
-                    if (window.confirm(t('fleet.groups.runConfirm', { name: cg.name, count: d.device_ids.length }) as string)) {
+                  onClick={async () => {
+                    if (await askConfirm(t('fleet.groups.runConfirm', { name: cg.name, count: d.device_ids.length }) as string)) {
                       act(() => centralApi.fleetGroupRun(cg.id), t('fleetCentral.runQueued') as string)
                     }
                   }}>
@@ -133,7 +134,7 @@ export function CentralFleetGroups({ rows, tenantFilter, groups, onChanged }: {
                 <Button size="sm" variant="ghost" disabled={!!editing}
                   onClick={() => { setError(null); setNotice(null); setEditing({ tenant: cg.tenant, id: cg.id, value: input }) }}><Pencil size={12} /></Button>
                 <Button size="sm" variant="ghost"
-                  onClick={() => { if (window.confirm(t('fleet.groups.deleteConfirm', { name: cg.name }) as string)) act(() => centralApi.fleetGroupDelete(cg.id), t('fleetCentral.groupDeleted') as string) }}>
+                  onClick={async () => { if (await askConfirm(t('fleet.groups.deleteConfirm', { name: cg.name }) as string)) act(() => centralApi.fleetGroupDelete(cg.id), t('fleetCentral.groupDeleted') as string) }}>
                   <Trash2 size={12} />
                 </Button>
               </div>

@@ -7,6 +7,7 @@ import { upsApi, UpsRow, SensorRow } from '../lib/api'
 import { useAgo } from '../components/SocBits'
 import { Modal } from '../components/ui/Modal'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -144,7 +145,7 @@ export function Ups() {
         </div>
       )}
       {q.isLoading ? <p className="text-sm text-slate-500">{t('common.loading')}</p> : d && d.ups.length === 0 ? <p className="text-sm text-slate-500">{t('ups.none')}</p> : (
-        <div className="grid sm:grid-cols-2 gap-3">{(d?.ups ?? []).map(u => <UpsCard key={u.id} u={u} onDelete={() => { if (confirm(t('ups.deleteConfirm', { name: u.name }) as string)) del.mutate(u.id) }} />)}</div>
+        <div className="grid sm:grid-cols-2 gap-3">{(d?.ups ?? []).map(u => <UpsCard key={u.id} u={u} onDelete={async () => { if (await askConfirm(t('ups.deleteConfirm', { name: u.name }) as string)) del.mutate(u.id) }} />)}</div>
       )}
       <div className="space-y-2">
         <div className="flex items-center gap-3"><h2 className="font-semibold text-slate-900 text-sm flex-1">{t('ups.sensors')}</h2>
@@ -156,7 +157,7 @@ export function Ups() {
                 <div className="flex-1 min-w-0"><div className="text-slate-900 truncate">{s.name}</div><div className="text-[11px] text-slate-400 font-mono truncate">{s.ip} · {s.oid}</div></div>
                 <div className={cn('tabular-nums', s.error && 'text-red-600')}>{s.error ? t('ups.notAnswering') : s.value != null ? `${s.value.toFixed(1)} ${s.unit ?? ''}` : '—'}</div>
                 <div className="text-xs text-slate-400 w-20 text-right">{ago(s.last_check)}</div>
-                <button className="p-1 text-slate-400 hover:text-red-600" onClick={() => { if (confirm(t('ups.deleteConfirm', { name: s.name }) as string)) delS.mutate(s.id) }}><Trash2 size={14} /></button>
+                <button className="p-1 text-slate-400 hover:text-red-600" onClick={async () => { if (await askConfirm(t('ups.deleteConfirm', { name: s.name }) as string)) delS.mutate(s.id) }}><Trash2 size={14} /></button>
               </div>
             ))}
           </div>

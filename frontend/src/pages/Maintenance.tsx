@@ -6,6 +6,7 @@ import { assetsApi, maintApi, MaintWindow, MaintBody } from '../lib/api'
 import { Modal } from '../components/ui/Modal'
 import { cn } from '../lib/utils'
 import { EscalationGroups } from '../components/EscalationGroups'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -199,7 +200,7 @@ export function Maintenance() {
                 </div>
                 <span className="text-xs text-slate-400 tabular-nums" title={t('maint.suppressedHint') as string}>{t('maint.suppressed', { n: w.suppressed })}</span>
                 <button className="p-1 text-slate-400 hover:text-indigo-600" onClick={() => setEditing(w)}><Pencil size={14} /></button>
-                <button className="p-1 text-slate-400 hover:text-red-600" onClick={() => { if (confirm(t('maint.deleteConfirm', { name: w.name }) as string)) del.mutate(w.id) }}><Trash2 size={14} /></button>
+                <button className="p-1 text-slate-400 hover:text-red-600" onClick={async () => { if (await askConfirm(t('maint.deleteConfirm', { name: w.name }) as string)) del.mutate(w.id) }}><Trash2 size={14} /></button>
               </div>
             ))}
           </div>

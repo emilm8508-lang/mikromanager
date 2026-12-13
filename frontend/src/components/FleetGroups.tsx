@@ -10,6 +10,7 @@ import { Badge } from './ui/Badge'
 import { RunDetail } from './FleetActions'
 import { Plus, Play, Pencil, Trash2, ArrowUp, ArrowDown, X } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 const CHANNELS: FleetChannel[] = ['stable', 'long-term', 'testing', 'development']
 
@@ -210,13 +211,13 @@ export function FleetGroups({ devices }: { devices: FleetDeviceRow[] }) {
               </div>
               <div className="flex items-center gap-1">
                 <Button size="sm" variant="secondary" disabled={run.isPending || g.last_run?.status === 'running'}
-                  onClick={() => { if (window.confirm(t('fleet.groups.runConfirm', { name: g.name, count: g.device_ids.length }) as string)) run.mutate(g.id) }}>
+                  onClick={async () => { if (await askConfirm(t('fleet.groups.runConfirm', { name: g.name, count: g.device_ids.length }) as string)) run.mutate(g.id) }}>
                   <Play size={12} /> {t('fleet.groups.runNow')}
                 </Button>
                 {g.source !== 'central' && (
                   <>
                     <Button size="sm" variant="ghost" onClick={() => setEditing({ id: g.id, value: toInput(g) })}><Pencil size={12} /></Button>
-                    <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(t('fleet.groups.deleteConfirm', { name: g.name }) as string)) remove.mutate(g.id) }}><Trash2 size={12} /></Button>
+                    <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(t('fleet.groups.deleteConfirm', { name: g.name }) as string)) remove.mutate(g.id) }}><Trash2 size={12} /></Button>
                   </>
                 )}
               </div>

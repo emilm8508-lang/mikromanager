@@ -19,6 +19,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { formatBytes } from '../lib/utils'
 import { HostLink } from '../components/HostLink'
+import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 function pctBadgeVariant(pct: number | null | undefined): 'red' | 'yellow' | 'green' | 'gray' {
   if (pct == null) return 'gray'
@@ -337,10 +338,10 @@ function HostCard({ host, selected, onToggleSelect, onRunScript }: {
     onSuccess: () => setPolling(true),
   })
 
-  const askReasonAndRun = (mutate: (reason: string) => void, promptKey: string) => {
-    const reason = window.prompt(t(promptKey) as string)
+  const askReasonAndRun = async (mutate: (reason: string) => void, promptKey: string) => {
+    const reason = await askText(t(promptKey) as string)
     if (reason === null) return
-    if (!reason.trim()) { alert(t('windows.reasonRequired') as string); return }
+    if (!reason.trim()) { showMessage(t('windows.reasonRequired') as string); return }
     mutate(reason.trim())
   }
 
@@ -436,15 +437,15 @@ function HostCard({ host, selected, onToggleSelect, onRunScript }: {
               {host.host_type !== 'workstation' && (
                 <>
                   <Button size="sm" variant="danger"
-                    onClick={() => askReasonAndRun(reason => {
-                      if (confirm(t('windows.upgradeConfirm', { ip: host.ip }) as string)) runUpgrade.mutate(reason)
+                    onClick={() => askReasonAndRun(async reason => {
+                      if (await askConfirm(t('windows.upgradeConfirm', { ip: host.ip }) as string)) runUpgrade.mutate(reason)
                     }, 'windows.reasonPromptUpgrade')}
                     disabled={!!inProgress}>
                     <Download size={12} /> {t('windows.upgradeNow')}
                   </Button>
                   <Button size="sm" variant="danger"
-                    onClick={() => askReasonAndRun(reason => {
-                      if (confirm(t('windows.restartConfirm', { ip: host.ip }) as string)) runRestart.mutate(reason)
+                    onClick={() => askReasonAndRun(async reason => {
+                      if (await askConfirm(t('windows.restartConfirm', { ip: host.ip }) as string)) runRestart.mutate(reason)
                     }, 'windows.reasonPromptRestart')}
                     disabled={!!inProgress}>
                     <Power size={12} /> {t('windows.restartNow')}
@@ -539,11 +540,11 @@ export function WindowsHosts() {
   const sections = useSections(srv, groups, 'windows')
   const managed = hosts.filter(h => h.managed)
 
-  const upgradeAllClick = () => {
-    const reason = window.prompt(t('windows.reasonPromptUpgrade') as string)
+  const upgradeAllClick = async () => {
+    const reason = await askText(t('windows.reasonPromptUpgrade') as string)
     if (reason === null) return
-    if (!reason.trim()) { alert(t('windows.reasonRequired') as string); return }
-    if (confirm(t('windows.upgradeAllConfirm', { count: managed.length }) as string)) {
+    if (!reason.trim()) { showMessage(t('windows.reasonRequired') as string); return }
+    if (await askConfirm(t('windows.upgradeAllConfirm', { count: managed.length }) as string)) {
       upgradeAll.mutate({ ids: managed.map(h => h.id), reason: reason.trim() })
     }
   }

@@ -8,6 +8,7 @@ import { StatePill, formatDur } from './Availability'
 import { useAgo } from '../components/SocBits'
 import { cn } from '../lib/utils'
 import { HostLink } from '../components/HostLink'
+import { askConfirm } from '../lib/dialogs'
 
 const SVC_STYLE: Record<string, string> = {
   ok: 'bg-green-50 text-green-700 border-green-200',
@@ -190,7 +191,7 @@ export function Services() {
                 <div className="px-2 flex gap-1 justify-end" onClick={e => e.stopPropagation()}>
                   <button className="p-1 text-slate-400 hover:text-indigo-600" title={t('svc.edit') as string} onClick={() => setEditing(s)}><Pencil size={14} /></button>
                   <button className="p-1 text-slate-400 hover:text-red-600" title={t('svc.delete') as string}
-                    onClick={() => { if (confirm(t('svc.deleteConfirm', { name: s.name }) as string)) del.mutate(s.id) }}><Trash2 size={14} /></button>
+                    onClick={async () => { if (await askConfirm(t('svc.deleteConfirm', { name: s.name }) as string)) del.mutate(s.id) }}><Trash2 size={14} /></button>
                 </div>
               </div>
               {open === s.id && <Detail id={s.id} />}

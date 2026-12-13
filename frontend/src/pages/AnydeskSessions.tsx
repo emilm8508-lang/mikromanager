@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Badge } from '../components/ui/Badge'
 import { History, RefreshCw, Search, AlertTriangle, Tag, FileDown, Download, Trash2, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { askConfirm } from '../lib/dialogs'
 
 function formatDuration(sec: number | null): string {
   if (sec == null) return '—'
@@ -264,7 +265,7 @@ function LabelRow({ item }: { item: AnydeskLabel }) {
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
         className="border border-slate-300 rounded px-1.5 py-0.5 text-xs flex-1"
       />
-      <button onClick={() => { if (confirm(t('anydesk.confirmDeleteLabel', { cid: item.cid }) as string)) del.mutate() }}
+      <button onClick={async () => { if (await askConfirm(t('anydesk.confirmDeleteLabel', { cid: item.cid }) as string)) del.mutate() }}
         className="text-slate-400 hover:text-red-600">
         <Trash2 size={13} />
       </button>

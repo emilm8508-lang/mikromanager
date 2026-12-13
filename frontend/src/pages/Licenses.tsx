@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, KeySquare, Pencil, Plus, Trash2 } from 'luci
 import { licensesApi, LicenseRow, LicenseStatus } from '../lib/api'
 import { useAuth } from './Login'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -193,7 +194,7 @@ export function Licenses() {
                 <span className={cn('text-xs border rounded-full px-2 py-0.5 w-28 text-center', STATUS_TONE[l.status])}>{t(`lic.status.${l.status}`)}</span>
                 <span className="flex gap-2" onClick={e => e.stopPropagation()}>
                   <button title={t('lic.edit') as string} onClick={() => setEdit({ id: l.id, init: toForm(l) })} className="text-slate-400 hover:text-indigo-600"><Pencil size={14} /></button>
-                  <button title={t('lic.remove') as string} onClick={() => { if (window.confirm(`${t('lic.remove')}: ${l.product}?`)) del.mutate(l.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
+                  <button title={t('lic.remove') as string} onClick={async () => { if (await askConfirm(`${t('lic.remove')}: ${l.product}?`)) del.mutate(l.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
                 </span>
               </div>
               {open === l.id && <Detail id={l.id} />}

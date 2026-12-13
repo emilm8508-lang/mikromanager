@@ -14,6 +14,7 @@ import { Link } from 'react-router-dom'
 import { formatDate } from '../lib/utils'
 import { useTranslation } from 'react-i18next'
 import { HostLink } from '../components/HostLink'
+import { askConfirm } from '../lib/dialogs'
 
 const CRITICALITY_BADGE: Record<string, 'gray' | 'blue' | 'yellow' | 'red'> = {
   low: 'gray', medium: 'blue', high: 'yellow', critical: 'red',
@@ -309,10 +310,10 @@ export function Devices() {
         </div>
         <div className="flex gap-2">
           {selected.size > 0 && (
-            <Button variant="secondary" onClick={() => {
-              const withBackup = confirm(t('devices.firmwareUpgradeAskBackup', { count: selected.size }) as string)
+            <Button variant="secondary" onClick={async () => {
+              const withBackup = await askConfirm(t('devices.firmwareUpgradeAskBackup', { count: selected.size }) as string)
               // Second confirmation with big warning
-              if (!confirm(t('devices.firmwareUpgradeConfirm', { count: selected.size, backup: withBackup ? '+backup' : '' }) as string)) return
+              if (!await askConfirm(t('devices.firmwareUpgradeConfirm', { count: selected.size, backup: withBackup ? '+backup' : '' }) as string)) return
               bulkUpgrade(withBackup)
             }}>
               <Download size={16} /> {t('devices.firmwareUpgradeBtn', { count: selected.size })}
@@ -550,9 +551,9 @@ export function Devices() {
                         }
                         return (
                           <button
-                            onClick={() => {
-                              const withBackup = confirm(t('devices.remoteFwAskBackup') as string)
-                              if (!confirm(t('devices.remoteFwConfirm', { ip: d.ip, tenant: d.source }) as string)) return
+                            onClick={async () => {
+                              const withBackup = await askConfirm(t('devices.remoteFwAskBackup') as string)
+                              if (!await askConfirm(t('devices.remoteFwConfirm', { ip: d.ip, tenant: d.source }) as string)) return
                               requestRemoteFw.mutate({
                                 tenant: d.source,
                                 deviceId: d.raw_id!,

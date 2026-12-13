@@ -5,6 +5,7 @@ import { AppWindow, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { appChecksApi, AppCheck, AppCheckItem } from '../lib/api'
 import { useAgo } from './SocBits'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -86,7 +87,7 @@ export function AppChecks() {
   const run = useMutation({ mutationFn: appChecksApi.run, onSuccess: () => qc.invalidateQueries({ queryKey: ['app-checks'] }) })
   const all = items.map(bare)
   const put = (c: AppCheck) => save.mutate(editing === 'new' ? [...all, c] : all.map(x => (x.id === c.id ? c : x)))
-  const del = (id: string, name: string) => { if (window.confirm(`${t('appc.remove')}: ${name}?`)) save.mutate(all.filter(x => x.id !== id)) }
+  const del = async (id: string, name: string) => { if (await askConfirm(`${t('appc.remove')}: ${name}?`)) save.mutate(all.filter(x => x.id !== id)) }
   const grid = 'grid-cols-[minmax(0,2fr)_6rem_6rem_6rem_4.5rem_4.5rem_6rem_minmax(0,1.4fr)_4rem]'
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">

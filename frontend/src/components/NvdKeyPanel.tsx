@@ -6,6 +6,7 @@ import { centralApi, centralConfig } from '../lib/api'
 import { Card, CardHeader, CardContent } from './ui/Card'
 import { Button } from './ui/Button'
 import { Pill } from './AssetBits'
+import { askConfirm } from '../lib/dialogs'
 
 // The organisation's NVD API key lives in Central (the OVH database) and nowhere else: this is the only place it is entered. The agents ask Central for their NVD
 // lookups, so they use the key without holding it; the key cannot be read back from here - only replaced or removed.
@@ -40,7 +41,7 @@ export function NvdKeyPanel() {
           <input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder={t('central.nvd.placeholder') as string}
             className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-80 font-mono" />
           <Button size="sm" variant="primary" disabled={!key.trim() || save.isPending} onClick={() => save.mutate(key.trim())}>{save.isPending ? t('central.nvd.checking') : t('central.nvd.save')}</Button>
-          {s?.configured && <Button size="sm" variant="secondary" disabled={clear.isPending} onClick={() => { if (confirm(t('central.nvd.clearConfirm') as string)) clear.mutate() }}>{t('central.nvd.clear')}</Button>}
+          {s?.configured && <Button size="sm" variant="secondary" disabled={clear.isPending} onClick={async () => { if (await askConfirm(t('central.nvd.clearConfirm') as string)) clear.mutate() }}>{t('central.nvd.clear')}</Button>}
           <a href="https://nvd.nist.gov/developers/request-an-api-key" target="_blank" rel="noreferrer noopener" className="text-xs text-indigo-600 hover:underline inline-flex items-center gap-1">{t('central.nvd.getKey')} <ExternalLink size={11} /></a>
         </div>
         {err && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2 break-words">{err.message}</div>}

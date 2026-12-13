@@ -8,6 +8,7 @@ import { SUPPORTED_LANGS } from '../i18n'
 import { TypeIcon, AttachCell, ago } from '../components/AssetBits'
 import { Button } from '../components/ui/Button'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 // The view for the person standing next to the equipment: what is connected where. Standalone (no menu of the application), read-only, opened by a
 // logged-in user or by a link with a key that the administrator creates under "Udostępnij". Phone-friendly: rows stack on a narrow screen.
@@ -54,7 +55,7 @@ function ShareBox() {
             {share.data.enabled
               ? <Button size="sm" variant="secondary" disabled={set.isPending} onClick={() => set.mutate({ enabled: false })}>{t('onsite.share.disable')}</Button>
               : <Button size="sm" variant="primary" disabled={set.isPending} onClick={() => set.mutate({ enabled: true })}>{t('onsite.share.enable')}</Button>}
-            {share.data.enabled && <Button size="sm" variant="secondary" disabled={set.isPending} onClick={() => { if (confirm(t('onsite.share.regenerateConfirm') as string)) set.mutate({ regenerate: true }) }}><RefreshCw size={13} /> {t('onsite.share.regenerate')}</Button>}
+            {share.data.enabled && <Button size="sm" variant="secondary" disabled={set.isPending} onClick={async () => { if (await askConfirm(t('onsite.share.regenerateConfirm') as string)) set.mutate({ regenerate: true }) }}><RefreshCw size={13} /> {t('onsite.share.regenerate')}</Button>}
           </div>
           {link && (
             <div className="space-y-1">

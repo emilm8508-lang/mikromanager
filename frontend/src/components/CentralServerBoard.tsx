@@ -10,6 +10,7 @@ import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
 import { Download, Power } from 'lucide-react'
 import { formatBytes } from '../lib/utils'
+import { askText, showMessage } from '../lib/dialogs'
 
 // Central's Linux / Windows server board: the same look as the agent's page (summary strip, tiles, groups), fed by the
 // redacted host summaries the agents send. Groups are the agent's own (read-only here). From Central a server can be
@@ -103,22 +104,22 @@ export function CentralServerBoard({ platform, tenantFilter, onTenants }: { plat
   const update = async (tenant: string, hostId: number) => {
     let reason = ''
     if (!isLinux) {
-      const r = window.prompt(t('windowsCentral.reasonPromptUpdate') as string)
+      const r = await askText(t('windowsCentral.reasonPromptUpdate') as string)
       if (r === null) return
-      if (!r.trim()) { alert(t('windowsCentral.reasonRequired') as string); return }
+      if (!r.trim()) { showMessage(t('windowsCentral.reasonRequired') as string); return }
       reason = r.trim()
     }
     setBusy(`${tenant}:${hostId}`)
     try { await (isLinux ? centralApi.requestLinuxAptUpgrade(tenant, hostId) : centralApi.requestWindowsUpdate(tenant, hostId, reason)); await reload() }
-    catch (e) { alert((e as Error).message) } finally { setBusy(null) }
+    catch (e) { showMessage((e as Error).message) } finally { setBusy(null) }
   }
   const restart = async (tenant: string, hostId: number) => {
-    const r = window.prompt(t(isLinux ? 'linuxCentral.reasonPromptRestart' : 'windowsCentral.reasonPromptRestart') as string)
+    const r = await askText(t(isLinux ? 'linuxCentral.reasonPromptRestart' : 'windowsCentral.reasonPromptRestart') as string)
     if (r === null) return
-    if (!r.trim()) { alert(t(isLinux ? 'linuxCentral.reasonRequired' : 'windowsCentral.reasonRequired') as string); return }
+    if (!r.trim()) { showMessage(t(isLinux ? 'linuxCentral.reasonRequired' : 'windowsCentral.reasonRequired') as string); return }
     setBusy(`${tenant}:${hostId}`)
     try { await (isLinux ? centralApi.requestLinuxRestart(tenant, hostId, r.trim()) : centralApi.requestWindowsRestart(tenant, hostId, r.trim())); await reload() }
-    catch (e) { alert((e as Error).message) } finally { setBusy(null) }
+    catch (e) { showMessage((e as Error).message) } finally { setBusy(null) }
   }
   const runGroup = async (req: GroupActionRequest) => {
     const tenant = action?.hosts[0]?.tenant

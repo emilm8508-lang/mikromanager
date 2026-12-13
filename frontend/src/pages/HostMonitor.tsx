@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/Badge'
 import { Radar, Search, RefreshCw, Trash2, Plus, ChevronDown, ChevronUp, Lightbulb, Network, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const anyE = e as any
@@ -480,7 +481,7 @@ function HostRow({ host, expanded, onToggle }: { host: WatchedHostOut; expanded:
           <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending} title={t('hostmon.refresh') as string}>
             <RefreshCw size={13} className={cn(refresh.isPending && 'animate-spin')} />
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(t('hostmon.removeConfirm', { name: host.name }) as string)) remove.mutate() }}>
+          <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(t('hostmon.removeConfirm', { name: host.name }) as string)) remove.mutate() }}>
             <Trash2 size={13} />
           </Button>
           <Button size="sm" variant="secondary" onClick={onToggle}>

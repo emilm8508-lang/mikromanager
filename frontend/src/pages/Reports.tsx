@@ -5,6 +5,7 @@ import { Download, FileBarChart, Mail, Play, Save, Send, Trash2 } from 'lucide-r
 import { reportsApi, ReportData, SavedReport } from '../lib/api'
 import { useAuth } from './Login'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 function errText(e: unknown): string {
   const x = e as { response?: { data?: { detail?: string } }; message?: string }
@@ -194,7 +195,7 @@ function Saved({ rows }: { rows: SavedReport[] }) {
               ? <DownloadButton fmt={r.format} body={{ builtin: r.builtin }} title={r.name} />
               : <DownloadButton fmt={r.format} body={{ params: r.params }} title={r.name} />}
             {r.recipients.length > 0 && <button disabled={send.isPending} onClick={() => send.mutate(r.id)} title={t('rep.sendNow') as string} className="text-slate-400 hover:text-indigo-600"><Send size={14} /></button>}
-            <button onClick={() => { if (window.confirm(`${t('rep.remove')}: ${r.name}?`)) del.mutate(r.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
+            <button onClick={async () => { if (await askConfirm(`${t('rep.remove')}: ${r.name}?`)) del.mutate(r.id) }} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
           </div>
           {r.runs.length > 0 && <div className="text-[11px] text-slate-500">{r.runs.slice(0, 3).map((x, i) => <span key={i} className={cn('mr-3', x.status === 'ok' ? '' : 'text-red-700')}>{new Date(x.at).toLocaleString()} · {x.status === 'ok' ? t('rep.sentRows', { n: x.rows }) : x.error}</span>)}</div>}
         </div>

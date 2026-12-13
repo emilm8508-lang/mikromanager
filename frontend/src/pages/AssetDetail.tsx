@@ -12,6 +12,7 @@ import { ScorePill, SeverityPill, RemediationPanel } from '../components/VulnVie
 import { AssetActions, hasActions } from '../components/AssetActions'
 import { ArrowLeft, Trash2, Save, X, ScanSearch, Loader2, Search, ArrowUp, ArrowDown, ChevronRight, FileDown } from 'lucide-react'
 import { cn, formatBytes } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 const COMPUTER: AssetType[] = ['windows', 'linux', 'virtual', 'server']
 
@@ -566,7 +567,7 @@ export function AssetDetail() {
               {a.scan.running ? <Loader2 size={13} className="animate-spin" /> : <ScanSearch size={13} />} {a.scan.running ? t('assets.scanning') : t('assets.scanNow')}
             </Button>
           )}
-        <Button size="sm" variant="ghost" onClick={() => { if (confirm(t('assets.removeConfirm') as string)) remove.mutate() }}><Trash2 size={13} /> {t('assets.remove')}</Button>
+        <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(t('assets.removeConfirm') as string)) remove.mutate() }}><Trash2 size={13} /> {t('assets.remove')}</Button>
         </div>
       </div>
 

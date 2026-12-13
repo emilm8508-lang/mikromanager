@@ -6,6 +6,7 @@ import { Badge } from './ui/Badge'
 import type { HostGroupOut, HostJobView, LinuxHostOut, WindowsHostOut } from '../lib/api'
 import { cn } from '../lib/utils'
 import { Download, Power, Pencil, Trash2, Plus, X, Check, RefreshCw, AlertTriangle, CheckCircle2, Server, Laptop } from 'lucide-react'
+import { askConfirm } from '../lib/dialogs'
 
 // Presentational pieces of the Linux and Windows server pages (graphical board, groups, group-wide actions).
 // Both pages map their own host rows into SrvHost, so everything below is platform-neutral.
@@ -271,7 +272,7 @@ export function SrvSectionView({ section, selected, enabled, showRestart = true,
             {section.kind === 'group' && editing === null && (
               <>
                 <Button size="sm" variant="ghost" onClick={() => setEditing(section.title)} title={t('serverBoard.rename') as string}><Pencil size={12} /></Button>
-                <Button size="sm" variant="ghost" onClick={() => { if (confirm(t('serverBoard.deleteGroupConfirm', { name: section.title }) as string)) onDelete?.() }}
+                <Button size="sm" variant="ghost" onClick={async () => { if (await askConfirm(t('serverBoard.deleteGroupConfirm', { name: section.title }) as string)) onDelete?.() }}
                   title={t('serverBoard.deleteGroup') as string}><Trash2 size={12} /></Button>
               </>
             )}

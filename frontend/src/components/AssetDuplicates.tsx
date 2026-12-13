@@ -5,6 +5,7 @@ import { Merge } from 'lucide-react'
 import { assetsApi, type AssetDuplicateGroup } from '../lib/api'
 import { useAgo } from './SocBits'
 import { cn } from '../lib/utils'
+import { askConfirm } from '../lib/dialogs'
 
 const errText = (e: unknown) => (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? (e as Error)?.message ?? ''
 
@@ -42,12 +43,12 @@ export function AssetDuplicates() {
                   {a.managed.length > 0 && <span className="text-[11px] border border-slate-200 rounded px-1.5 text-slate-500">{t('assetmerge.managed')}</span>}
                   {a.has_notes && <span className="text-[11px] border border-slate-200 rounded px-1.5 text-slate-500">{t('assetmerge.hasNotes')}</span>}
                   <button className="ml-auto text-xs text-red-600 hover:underline disabled:opacity-40" disabled={remove.isPending || k === a.id}
-                    onClick={() => { if (confirm(t('assets.removeConfirm') as string)) remove.mutate(a.id) }}>{t('assetmerge.remove')}</button>
+                    onClick={async () => { if (await askConfirm(t('assets.removeConfirm') as string)) remove.mutate(a.id) }}>{t('assetmerge.remove')}</button>
                 </li>
               ))}
             </ul>
             <button className="px-3 py-1 rounded-md bg-indigo-600 text-white text-xs disabled:opacity-40" disabled={merge.isPending}
-              onClick={() => { const keepName = g.assets.find(a => a.id === k)?.name; if (confirm(t('assetmerge.confirm', { name: keepName, count: g.assets.length - 1 }) as string)) merge.mutate({ keep: k, drop: g.ids.filter(i => i !== k) }) }}>
+              onClick={async () => { const keepName = g.assets.find(a => a.id === k)?.name; if (await askConfirm(t('assetmerge.confirm', { name: keepName, count: g.assets.length - 1 }) as string)) merge.mutate({ keep: k, drop: g.ids.filter(i => i !== k) }) }}>
               {t('assetmerge.merge')}
             </button>
           </div>

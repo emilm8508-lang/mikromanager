@@ -7,6 +7,7 @@ import { Button } from './ui/Button'
 import { Pill, TYPE_ORDER } from './AssetBits'
 import { ExternalLink, Play, Power, PowerOff, RefreshCw, RotateCcw, Download, Camera, ShieldCheck, Loader2, Trash2, Merge } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 // "Akcje" tab of the asset card: the actions the agent already has for this kind of device (check / install updates and restart for
 // Linux and Windows hosts, start / stop / restart / checkpoint for Hyper-V machines, firmware and reboot for Mikrotik routers),
@@ -46,10 +47,10 @@ function useAction(assetId: number) {
   return { msg, busy, run }
 }
 
-function askReason(t: (k: string) => any, promptKey: string): string | null {
-  const r = window.prompt(t(promptKey) as string)
+async function askReason(t: (k: string) => any, promptKey: string): Promise<string | null> {
+  const r = await askText(t(promptKey) as string)
   if (r === null) return null
-  if (!r.trim()) { alert(t('assets.act.reasonRequired') as string); return null }
+  if (!r.trim()) { showMessage(t('assets.act.reasonRequired') as string); return null }
   return r.trim()
 }
 
@@ -101,13 +102,13 @@ function HostActions({ a, platform, hostId }: { a: Detail; platform: 'linux' | '
               <Btn busy={busy} k="manage" icon={<ShieldCheck size={13} />} onClick={() => run('manage', () => api.setManaged(hostId, true))}>{t('assets.act.enableManage')}</Btn>
             )}
             <Btn busy={busy} k="check" disabled={!host.managed || jobActive} icon={<RefreshCw size={13} />} onClick={() => run('check', () => api.check(hostId))}>{t('assets.act.check')}</Btn>
-            <Btn busy={busy} k="install" disabled={!host.managed || jobActive || workstation} icon={<Download size={13} />} onClick={() => {
-              if (!confirm(t('assets.act.confirmInstall', { name: a.name }) as string)) return
+            <Btn busy={busy} k="install" disabled={!host.managed || jobActive || workstation} icon={<Download size={13} />} onClick={async () => {
+              if (!await askConfirm(t('assets.act.confirmInstall', { name: a.name }) as string)) return
               if (isLinux) { run('install', () => linuxApi.upgrade(hostId)); return }
-              const reason = askReason(t as any, 'assets.act.reasonPromptUpdate'); if (reason) run('install', () => windowsApi.upgrade(hostId, reason))
+              const reason = await askReason(t as any, 'assets.act.reasonPromptUpdate'); if (reason) run('install', () => windowsApi.upgrade(hostId, reason))
             }}>{t('assets.act.install')}</Btn>
-            <Btn busy={busy} k="restart" danger disabled={!host.managed || jobActive} icon={<RotateCcw size={13} />} onClick={() => {
-              const reason = askReason(t as any, 'assets.act.reasonPromptRestart'); if (!reason) return
+            <Btn busy={busy} k="restart" danger disabled={!host.managed || jobActive} icon={<RotateCcw size={13} />} onClick={async () => {
+              const reason = await askReason(t as any, 'assets.act.reasonPromptRestart'); if (!reason) return
               run('restart', () => api.restart(hostId, reason))
             }}>{t('assets.act.restart')}</Btn>
           </div>
@@ -127,9 +128,9 @@ function VmActions({ a, vmId }: { a: Detail; vmId: number }) {
   const state = String(a.hardware.vm?.state ?? '')
   const running = /running/i.test(state)
   const off = /^off/i.test(state)
-  const act = (kind: HypervActionKind, confirmKey?: string) => {
-    if (confirmKey && !confirm(t(confirmKey, { name: a.name }) as string)) return
-    const reason = askReason(t as any, 'assets.act.vmReasonPrompt'); if (!reason) return
+  const act = async (kind: HypervActionKind, confirmKey?: string) => {
+    if (confirmKey && !await askConfirm(t(confirmKey, { name: a.name }) as string)) return
+    const reason = await askReason(t as any, 'assets.act.vmReasonPrompt'); if (!reason) return
     run(kind, () => hypervApi.action(vmId, { action: kind, reason }))
   }
   return (
@@ -167,12 +168,12 @@ function DeviceActions({ a, deviceId }: { a: Detail; deviceId: number }) {
       <label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={backup} onChange={e => setBackup(e.target.checked)} className="rounded border-slate-300" /> {t('assets.act.fwBackup')}</label>
       <div className="flex flex-wrap gap-2">
         <Btn busy={busy} k="fwcheck" icon={<RefreshCw size={13} />} onClick={() => run('fwcheck', () => devicesApi.firmwareCheck(deviceId))}>{t('assets.act.fwCheck')}</Btn>
-        <Btn busy={busy} k="fwupgrade" icon={<Download size={13} />} onClick={() => {
-          if (!confirm(t('assets.act.fwConfirm', { name: a.name }) as string)) return
+        <Btn busy={busy} k="fwupgrade" icon={<Download size={13} />} onClick={async () => {
+          if (!await askConfirm(t('assets.act.fwConfirm', { name: a.name }) as string)) return
           run('fwupgrade', () => devicesApi.firmwareUpgrade(deviceId, backup))
         }}>{t('assets.act.fwUpgrade')}</Btn>
-        <Btn busy={busy} k="reboot" danger icon={<RotateCcw size={13} />} onClick={() => {
-          const reason = askReason(t as any, 'assets.act.reasonPromptRestart'); if (!reason) return
+        <Btn busy={busy} k="reboot" danger icon={<RotateCcw size={13} />} onClick={async () => {
+          const reason = await askReason(t as any, 'assets.act.reasonPromptRestart'); if (!reason) return
           run('reboot', () => fleetActionsApi.start({ action: 'reboot', device_ids: [deviceId], reason }))
         }}>{t('assets.act.reboot')}</Btn>
       </div>
@@ -233,9 +234,9 @@ export function AssetBulkBar({ rows, onClear, total, onSelectAll }: { rows: Asse
   const reason = (key: string) => askReason(t as any, key)
 
   const install = async () => {
-    if (!confirm(t('assets.bulk.confirmInstall', { linux: p.linux.length, windows: p.windows.length }) as string)) return
+    if (!await askConfirm(t('assets.bulk.confirmInstall', { linux: p.linux.length, windows: p.windows.length }) as string)) return
     let why = ''
-    if (p.windows.length) { const r = reason('assets.act.reasonPromptUpdate'); if (!r) return; why = r }
+    if (p.windows.length) { const r = await reason('assets.act.reasonPromptUpdate'); if (!r) return; why = r }
     setBusy('install'); setMsg(null)
     try {
       let n = 0
@@ -245,8 +246,8 @@ export function AssetBulkBar({ rows, onClear, total, onSelectAll }: { rows: Asse
     } catch (e) { fail(e) } finally { setBusy(null) }
   }
   const restart = async () => {
-    if (!confirm(t('assets.bulk.confirmRestart', { count: p.linux.length + p.windows.length + p.routers.length, seconds: stagger }) as string)) return
-    const why = reason('assets.act.reasonPromptRestart'); if (!why) return
+    if (!await askConfirm(t('assets.bulk.confirmRestart', { count: p.linux.length + p.windows.length + p.routers.length, seconds: stagger }) as string)) return
+    const why = await reason('assets.act.reasonPromptRestart'); if (!why) return
     setBusy('restart'); setMsg(null)
     try {
       let n = 0
@@ -265,19 +266,19 @@ export function AssetBulkBar({ rows, onClear, total, onSelectAll }: { rows: Asse
     catch (e) { fail(e) } finally { setBusy(null) }
   }
   const remove = async () => {
-    if (!confirm(t('assets.bulk.confirmDelete', { count: ids.length }) as string)) return
+    if (!await askConfirm(t('assets.bulk.confirmDelete', { count: ids.length }) as string)) return
     setBusy('delete'); setMsg(null)
     try {
       const r = await assetsApi.bulkDelete(ids); refreshAssets(); onClear()
-      window.alert((t('assets.bulk.deleted', { count: r.deleted }) as string) + (r.managed ? ' ' + (t('assets.bulk.deletedManaged', { count: r.managed }) as string) : ''))
+      showMessage((t('assets.bulk.deleted', { count: r.deleted }) as string) + (r.managed ? ' ' + (t('assets.bulk.deletedManaged', { count: r.managed }) as string) : ''))
     } catch (e) { fail(e) } finally { setBusy(null) }
   }
   // join the selected entries into the one seen most recently (they are the same machine under two entries)
   const mergeSelected = async () => {
     const best = [...rows].sort((a, b) => (b.last_seen_at ?? '').localeCompare(a.last_seen_at ?? ''))[0]
-    if (!confirm(t('assetmerge.confirm', { name: best.name, count: rows.length - 1 }) as string)) return
+    if (!await askConfirm(t('assetmerge.confirm', { name: best.name, count: rows.length - 1 }) as string)) return
     setBusy('merge'); setMsg(null)
-    try { const r = await assetsApi.merge(best.id, rows.filter(x => x.id !== best.id).map(x => x.id)); refreshAssets(); onClear(); window.alert(t('assetmerge.merged', { count: r.merged }) as string) }
+    try { const r = await assetsApi.merge(best.id, rows.filter(x => x.id !== best.id).map(x => x.id)); refreshAssets(); onClear(); showMessage(t('assetmerge.merged', { count: r.merged }) as string) }
     catch (e) { fail(e) } finally { setBusy(null) }
   }
   const actionable = p.linux.length + p.windows.length + p.routers.length

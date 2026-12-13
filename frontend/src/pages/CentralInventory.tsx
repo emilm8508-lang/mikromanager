@@ -4,6 +4,7 @@ import { centralApi, centralConfig, getAllTenantInventory, type TenantInventoryE
 import { Card, CardHeader, CardContent } from '../components/ui/Card'
 import { Boxes, Server, MonitorSmartphone, TerminalSquare, HelpCircle } from 'lucide-react'
 import { FindingsBadge } from './Inventory'
+import { showMessage } from '../lib/dialogs'
 
 function NetworkGroupCentral({ entries }: { entries: TenantInventoryEntry[] }) {
   const { t } = useTranslation()
@@ -151,7 +152,7 @@ export function CentralInventory() {
       await Promise.all(targets.map(tn => centralApi.requestLinuxScan(tn)))
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setBusyScan(false)
     }

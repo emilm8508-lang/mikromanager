@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { LogIn, Trash2, KeyRound, ShieldCheck, ShieldOff, UserPlus } from 'lucide-react'
+import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 function formatDate(iso: string | null): string {
   if (!iso) return '—'
@@ -317,7 +318,7 @@ function UsersManagePanel() {
       setNewUsername(''); setNewPassword(''); setNewRole('viewer'); setNewGlobal(true); setNewTenants([])
       await reload()
     } catch (e) {
-      alert((e as Error).message)
+      showMessage((e as Error).message)
     } finally {
       setSubmitting(false)
     }
@@ -325,34 +326,34 @@ function UsersManagePanel() {
 
   const toggleActive = async (u: CentralUser) => {
     try { await centralUsersApi.update({ id: u.id, is_active: !u.is_active }); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const changeRole = async (u: CentralUser, role: AuthRole) => {
     try { await centralUsersApi.update({ id: u.id, role }); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const del = async (u: CentralUser) => {
-    if (!confirm(t('centralUsers.confirmDelete', { username: u.username }) as string)) return
+    if (!await askConfirm(t('centralUsers.confirmDelete', { username: u.username }) as string)) return
     try { await centralUsersApi.delete(u.id); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const resetPassword = async (u: CentralUser) => {
-    const pw = prompt(t('centralUsers.newPasswordPrompt') as string)
+    const pw = await askText(t('centralUsers.newPasswordPrompt') as string, '', { password: true })
     if (!pw) return
-    try { await centralUsersApi.update({ id: u.id, password: pw }); alert(t('centralUsers.passwordResetOk') as string) }
-    catch (e) { alert((e as Error).message) }
+    try { await centralUsersApi.update({ id: u.id, password: pw }); showMessage(t('centralUsers.passwordResetOk') as string) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   const resetTotp = async (u: CentralUser) => {
-    if (!confirm(t('centralUsers.confirmTotpReset', { username: u.username }) as string)) return
+    if (!await askConfirm(t('centralUsers.confirmTotpReset', { username: u.username }) as string)) return
     try {
       const r = await centralUsersApi.totpReset(u.id)
       setTotpResult({ id: u.id, secret: r.secret, otpauth_uri: r.otpauth_uri })
       await reload()
-    } catch (e) { alert((e as Error).message) }
+    } catch (e) { showMessage((e as Error).message) }
   }
 
   // Disables the login-time TOTP check WITHOUT touching the stored secret
@@ -363,9 +364,9 @@ function UsersManagePanel() {
   // who already has the current secret in their authenticator app to
   // re-scan a new one afterward.
   const disableTotp = async (u: CentralUser) => {
-    if (!confirm(t('centralUsers.confirmTotpDisable', { username: u.username }) as string)) return
+    if (!await askConfirm(t('centralUsers.confirmTotpDisable', { username: u.username }) as string)) return
     try { await centralUsersApi.update({ id: u.id, totp_enabled: false }); await reload() }
-    catch (e) { alert((e as Error).message) }
+    catch (e) { showMessage((e as Error).message) }
   }
 
   return (
