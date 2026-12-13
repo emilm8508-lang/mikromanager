@@ -341,6 +341,38 @@ export interface CheckmkStatus {
   verify_ssl: boolean
 }
 
+export interface DellWarrantyItem {
+  tag: string
+  invalid: boolean
+  warranty_end: string | null
+  ship_date: string | null
+  level: string | null
+  product: string | null
+  fetched_at: string | null
+}
+
+export interface DellWarrantyRun {
+  started_at: string
+  finished_at?: string
+  trigger: string
+  outcome: 'ok' | 'error'
+  error: string | null
+  candidates: number
+  asked: number
+  answered: number
+  invalid: number
+  assets_updated: number
+}
+
+export interface DellWarrantyStatus {
+  enabled: boolean
+  client_id: string
+  has_secret: boolean
+  running: boolean
+  last_run: DellWarrantyRun | null
+  items: DellWarrantyItem[]
+}
+
 export interface ConnectorTestResult {
   ok: boolean
   error?: string
@@ -431,6 +463,11 @@ export const systemApi = {
   prtgConfigure: (data: { url: string; api_token: string; verify_ssl: boolean }) =>
     api.post<PrtgStatus>('/system/prtg/config', data).then(r => r.data),
   prtgTest: () => api.post<ConnectorTestResult>('/system/prtg/test').then(r => r.data),
+  dellWarrantyStatus: () => api.get<DellWarrantyStatus>('/system/dell-warranty/status').then(r => r.data),
+  dellWarrantyConfigure: (data: { client_id: string; client_secret: string }) =>
+    api.post<DellWarrantyStatus>('/system/dell-warranty/config', data).then(r => r.data),
+  dellWarrantyTest: () => api.post<ConnectorTestResult>('/system/dell-warranty/test').then(r => r.data),
+  dellWarrantyRun: () => api.post<DellWarrantyRun & { ok: boolean }>('/system/dell-warranty/run').then(r => r.data),
 
   checkmkStatus: () => api.get<CheckmkStatus>('/system/checkmk/status').then(r => r.data),
   checkmkConfigure: (data: { url: string; site: string; username: string; secret: string; verify_ssl: boolean }) =>

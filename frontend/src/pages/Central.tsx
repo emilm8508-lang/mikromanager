@@ -18,6 +18,7 @@ import { AlertsPanel, MonitoringPanel } from './CentralAlerts'
 import { UsersPanel } from './CentralUsers'
 import { Modal } from '../components/ui/Modal'
 import { NvdKeyPanel } from '../components/NvdKeyPanel'
+import { DellWarrantyPanel } from '../components/DellWarrantyPanel'
 
 function formatAge(sec: number | null): string {
   if (sec === null || sec === undefined) return '—'
@@ -2091,6 +2092,7 @@ export function Central() {
             <WazuhPanel />
             <ServicedeskPanel />
             <EndpointCentralPanel />
+            <DellWarrantyPanel />
           </div>
         )
         : tab === 'monitoring' ? <MonitoringPanel />

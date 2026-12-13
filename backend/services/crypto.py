@@ -66,8 +66,10 @@ def key_status() -> dict:
     # settings, services/prtg_client.py + checkmk_client.py) — still Fernet-
     # encrypted with this same key, so they belong in the same lifecycle
     # count and get re-encrypted below on rotation.
-    from services import prtg_client, checkmk_client, servicedesk_client, endpointcentral_client, vuln_settings
+    from services import prtg_client, checkmk_client, servicedesk_client, endpointcentral_client, vuln_settings, dell_warranty
     if vuln_settings.has_secret():
+        count += 1
+    if dell_warranty.has_secret():
         count += 1
     if prtg_client.has_secret():
         count += 1
@@ -128,6 +130,8 @@ def rotate_key() -> dict:
     rotated += wazuh_client.reencrypt_with_keys(old_fernet, new_fernet)
     rotated += servicedesk_client.reencrypt_with_keys(old_fernet, new_fernet)
     rotated += endpointcentral_client.reencrypt_with_keys(old_fernet, new_fernet)
+    from services import dell_warranty
+    rotated += dell_warranty.reencrypt_with_keys(old_fernet, new_fernet)
 
     tmp_path = KEY_FILE + ".new"
     with open(tmp_path, "wb") as f:

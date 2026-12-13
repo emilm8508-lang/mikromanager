@@ -2,6 +2,16 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.95 — 2026-12-13
+- Dell warranty from Dell TechDirect: the end of the warranty and the ship date of every Dell asset, by its service tag, written on the asset card (`services/dell_warranty.py`).
+  - Set up on the Central page, agent tab, "Dell warranties (TechDirect)": the client ID and client secret of a TechDirect account with access to the Warranty API (Dell approves the request by hand). The secret is kept encrypted like the other connector secrets and is re-encrypted on key rotation. "Test connection" only gets a token.
+  - Once a day (and on "Fetch now") the assets with a 5-7 character service tag made by Dell are asked about: the manufacturer or the BIOS vendor of the hardware scan says Dell, or the asset is a Dell server read over iDRAC. Up to 100 tags per request, each tag again after 7 days, after a failure after 24 hours.
+  - The answer is kept in `data/dell_warranty_state.json`: ship date, the end of the warranty (the latest end of a hardware service level, without "Dell Digital Delivery"), the service levels, the model. The panel lists every tag with its level and dates, an ended warranty in red.
+  - "Warranty until" and "purchased" (= ship date) are filled only when empty or still holding the value this module wrote. A date typed in by the operator is never overwritten. Each change is a row of the asset's history (`dell_techdirect`); the existing "warranty ending" alert works from it.
+  - A workstation's service tag is known only after a credentialed (WinRM) scan. An asset scanned passively has none and is not asked about.
+  - Not verified against the live API (no TechDirect key yet): the URLs and fields follow Dell's v5 `asset-entitlements` API. Both URLs can be changed with `MIKROTIK_DELL_TOKEN_URL` and `MIKROTIK_DELL_WARRANTY_URL`.
+- Tests: `test_dell_warranty.py` (the answer parsed, malformed answers, which assets are Dell, which tags are due, dates filled without overwriting the operator's, an invalid tag, a whole pass with the API faked, a failed pass kept, the secret encrypted).
+
 ## 3.94.16 — 2026-12-09
 - Inventory: a device whose MAC moved to another address is followed at once. The older entry takes the new address; before, both stayed as "the same MAC" for the operator to merge.
   - Seen at a client after the router's DHCP pool changed: phones, a PBX and workstations got new addresses. The inventory follows a MAC to a new address only when the old one is no longer listed. Here the old addresses stayed in the ARP tables and leases for a while, so a second entry appeared. The automatic join waited until the old address had been silent for 2 days.

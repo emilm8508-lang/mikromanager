@@ -354,6 +354,47 @@ async def prtg_test():
     return await prtg_svc.test_connection()
 
 
+# ── Dell TechDirect warranty (3.95, services/dell_warranty.py) ──────────────
+
+class DellWarrantyConfig(BaseModel):
+    client_id: str = ""
+    client_secret: str = ""  # empty = keep the stored one
+
+
+def _admin(session: dict) -> None:
+    if session.get("role") != "admin":
+        raise HTTPException(403, "admin role required")
+
+
+@router.get("/dell-warranty/status")
+async def dell_warranty_status():
+    from services import dell_warranty
+    return dell_warranty.status()
+
+
+@router.post("/dell-warranty/config")
+async def dell_warranty_configure(cfg: DellWarrantyConfig, session: dict = Depends(require_login)):
+    _admin(session)
+    from services import dell_warranty
+    return dell_warranty.configure(client_id=cfg.client_id, client_secret=cfg.client_secret)
+
+
+@router.post("/dell-warranty/test")
+async def dell_warranty_test(session: dict = Depends(require_login)):
+    """Gets a token only - asks Dell about no device."""
+    _admin(session)
+    from services import dell_warranty
+    return await dell_warranty.test_connection()
+
+
+@router.post("/dell-warranty/run")
+async def dell_warranty_run(session: dict = Depends(require_login)):
+    """Asks about every Dell service tag now (not only the due ones)."""
+    _admin(session)
+    from services import dell_warranty
+    return await dell_warranty.run(force=True, trigger="manual")
+
+
 # ── Check_MK connector (monitoring aggregation — see doktorat plan §3.4/§4) ──
 
 class CheckmkConfig(BaseModel):
