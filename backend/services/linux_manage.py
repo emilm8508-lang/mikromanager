@@ -600,12 +600,15 @@ def _persist_check_result(host_id: int, ok: bool, count: Optional[int] = None,
         db.commit()
 
 
-def _fail_job(host_id: int, ip: str, error: str, output: Optional[str] = None) -> dict:
+def _fail_job(host_id: int, ip: str, error: str, output: Optional[str] = None, upgrade: bool = False) -> dict:
     with SessionLocal() as db:
         host = db.get(LinuxHost, host_id)
         if host:
             host.last_status = "error"
             host.last_error = error
+            if upgrade:                       # 3.96.3: stays until an update succeeds - the next check no longer hides it
+                host.last_upgrade_error = error
+                host.last_upgrade_error_at = datetime.utcnow()
             db.commit()
     activity.record("linux_apt_upgrade_failed", host_id=host_id, ip=ip, error=error)
     _jobs[host_id] = {"status": "error", "error": error, "ip": ip,
@@ -703,13 +706,13 @@ async def upgrade_host(host_id: int) -> dict:
                     timeout=UPGRADE_TIMEOUT_SEC + 15,
                 )
             except (asyncio.TimeoutError, TimeoutError):
-                return _fail_job(host_id, ip, "apt-get update timed out")
+                return _fail_job(host_id, ip, "apt-get update timed out", upgrade=True)
             except Exception as e:
-                return _fail_job(host_id, ip, f"apt-get update failed: {e}")
+                return _fail_job(host_id, ip, f"apt-get update failed: {e}", upgrade=True)
 
             lock_msg = _lock_message(upd["output"], pkg_mgr)
             if lock_msg or upd["exit_code"] != 0:
-                return _fail_job(host_id, ip, lock_msg or f"apt-get update failed (exit {upd['exit_code']})" + _reason(upd["output"]), upd["output"])
+                return _fail_job(host_id, ip, lock_msg or f"apt-get update failed (exit {upd['exit_code']})" + _reason(upd["output"]), upd["output"], upgrade=True)
             update_log = upd["output"]
         else:
             update_log = ""  # dnf upgrade refreshes metadata itself, no separate step
@@ -723,13 +726,13 @@ async def upgrade_host(host_id: int) -> dict:
                 timeout=UPGRADE_TIMEOUT_SEC + 15,
             )
         except (asyncio.TimeoutError, TimeoutError):
-            return _fail_job(host_id, ip, f"{pkg_mgr} upgrade timed out")
+            return _fail_job(host_id, ip, f"{pkg_mgr} upgrade timed out (limit {UPGRADE_TIMEOUT_SEC} s, MIKROTIK_LINUX_UPGRADE_TIMEOUT_SEC)", upgrade=True)
         except Exception as e:
-            return _fail_job(host_id, ip, f"{pkg_mgr} upgrade failed: {e}")
+            return _fail_job(host_id, ip, f"{pkg_mgr} upgrade failed: {e}", upgrade=True)
 
         lock_msg = _lock_message(up["output"], pkg_mgr)
         if lock_msg or up["exit_code"] != 0:
-            return _fail_job(host_id, ip, lock_msg or f"{pkg_mgr} upgrade failed (exit {up['exit_code']})" + _reason(up["output"]), up["output"])
+            return _fail_job(host_id, ip, lock_msg or f"{pkg_mgr} upgrade failed (exit {up['exit_code']})" + _reason(up["output"]), up["output"], upgrade=True)
 
         reboot_required, reboot_since, reboot_src = False, None, ""
         try:
@@ -747,6 +750,8 @@ async def upgrade_host(host_id: int) -> dict:
                 host.last_upgrade_at = now
                 host.last_status = "ok"
                 host.last_error = None
+                host.last_upgrade_error = None
+                host.last_upgrade_error_at = None
                 from services import server_health
                 server_health.note_reboot(host, reboot_required, reboot_since, reboot_src)
                 host.upgradable_count = 0
@@ -1189,6 +1194,8 @@ def _host_to_dict(h: LinuxHost) -> dict:
         "upgradable_count": h.upgradable_count,
         "reboot_required": h.reboot_required,
         "last_status": h.last_status, "last_error": h.last_error,
+        "last_upgrade_error": h.last_upgrade_error,
+        "last_upgrade_error_at": h.last_upgrade_error_at.isoformat() if h.last_upgrade_error_at else None,
         "mem_used_pct": h.mem_used_pct, "mem_total_bytes": h.mem_total_bytes,
         "last_resources_check_at": h.last_resources_check_at.isoformat() if h.last_resources_check_at else None,
         "last_restart_at": h.last_restart_at.isoformat() if h.last_restart_at else None,
@@ -1275,6 +1282,8 @@ def public_summary() -> list:
                 "last_status": h.last_status,
                 # 3.96.1: the agent's own short error (apt/dnf's first error lines at most), only while the check / update fails
                 "last_error": (h.last_error or "")[:400] or None if h.last_status != "ok" else None,
+                "last_upgrade_error": (h.last_upgrade_error or "")[:400] or None,      # 3.96.3: until an update succeeds
+                "last_upgrade_error_at": h.last_upgrade_error_at.isoformat() if h.last_upgrade_error_at else None,
                 "mem_used_pct": h.mem_used_pct, "mem_total_bytes": h.mem_total_bytes,
                 "cpu_used_pct": h.cpu_used_pct,
                 "reboot_required_since": h.reboot_required_since.isoformat() if getattr(h, "reboot_required_since", None) else None,

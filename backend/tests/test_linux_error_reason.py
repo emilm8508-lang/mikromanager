@@ -32,5 +32,48 @@ class Reason(unittest.TestCase):
         self.assertLessEqual(len(m._reason("E: " + "x" * 1000)), 303)
 
 
+class UpgradeErrorKept(unittest.TestCase):
+    """3.96.3: a failed update stays visible after the next successful check, until an update succeeds."""
+    def setUp(self):
+        import tempfile
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        import models.database as mdb
+        from services import linux_manage
+        from _isolate import swap
+        tmp = tempfile.mkdtemp()
+        engine = create_engine(f"sqlite:///{os.path.join(tmp, 'a.db')}", connect_args={"check_same_thread": False})
+        mdb.Base.metadata.create_all(engine)
+        self.Session = sessionmaker(bind=engine, expire_on_commit=False)
+        swap(self, linux_manage, "SessionLocal", self.Session)
+        swap(self, linux_manage, "_jobs", {})
+        self.m = linux_manage
+        with self.Session() as db:
+            h = mdb.LinuxHost(ip="10.0.0.5", hostname="checkmk", managed=True, package_manager="apt")
+            db.add(h)
+            db.commit()
+            self.hid = h.id
+
+    def host(self):
+        from models.database import LinuxHost
+        with self.Session() as db:
+            return db.get(LinuxHost, self.hid)
+
+    def test_check_does_not_hide_it(self):
+        self.m._fail_job(self.hid, "10.0.0.5", "apt upgrade timed out", upgrade=True)
+        self.m._persist_check_result(self.hid, True, count=65, packages=[])
+        h = self.host()
+        self.assertEqual((h.last_status, h.last_error), ("ok", None))
+        self.assertEqual(h.last_upgrade_error, "apt upgrade timed out")
+        self.assertIsNotNone(h.last_upgrade_error_at)
+        row = [x for x in self.m.public_summary() if x["id"] == self.hid][0]
+        self.assertEqual(row["last_upgrade_error"], "apt upgrade timed out")
+        self.assertIsNone(row["last_error"])
+
+    def test_other_failures_are_not_update_errors(self):
+        self.m._fail_job(self.hid, "10.0.0.5", "restart failed: x")
+        self.assertIsNone(self.host().last_upgrade_error)
+
+
 if __name__ == "__main__":
     unittest.main()

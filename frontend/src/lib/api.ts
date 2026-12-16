@@ -2147,6 +2147,8 @@ export interface LinuxHostOut {
   reboot_required: boolean
   last_status: 'ok' | 'error' | 'timeout' | null
   last_error: string | null
+  last_upgrade_error?: string | null      // 3.96.3: the last failed update, until one succeeds
+  last_upgrade_error_at?: string | null
   mem_used_pct: number | null
   mem_total_bytes: number | null
   last_resources_check_at: string | null

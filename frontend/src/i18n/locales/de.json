@@ -859,6 +859,7 @@
         }
     },
     "linux": {
+        "lastUpgradeFailed": "Das letzte Update ist fehlgeschlagen ({{when}}):",
         "fullScanHintText": "Dieser Scan deckt auch CVE-Schwachstellen, die Erkennung von Windows/Dell-Hosts, Mikrotik/Cisco-Geräte und die Aktualisierung der RouterOS-Version bekannter Geräte ab — ein gemeinsamer Mechanismus für das gesamte Netzwerk, nicht nur Linux.",
         "settingsTitle": "Gemeinsame Zugangsdaten",
         "settingsHint": "Ein SSH-Zugangsdatensatz für alle Linux-Hosts — keine Auswahl pro Host.",

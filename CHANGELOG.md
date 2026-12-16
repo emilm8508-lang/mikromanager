@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.96.3 — 2026-12-16
+- Linux: a failed update no longer disappears at the next check.
+  - Seen: two Checkmk servers kept 13 and 65 pending updates for days with no error to show. The update job wrote its error into the host's status, and the next successful hourly check set it back to "ok" and cleared it.
+  - A failed update (apt-get update, the upgrade itself, a time-out) is now also kept in `linux_hosts.last_upgrade_error` / `last_upgrade_error_at` (migration: two new columns). The kept error is cleared only by a successful update; a failed restart or script does not set it.
+  - The host's row on the Linux page shows "The last update failed (when): ..." under the host. Central gets the error in the plaintext summary, and the MCP shows it as `client_servers` `last_upgrade_error` / `last_upgrade_error_at`.
+  - The time-out message now names the limit and its variable: `MIKROTIK_LINUX_UPGRADE_TIMEOUT_SEC`, default 1800 s.
+  - 2 new tests. The successful update clearing the error is not covered by a test (it needs an SSH session).
+
 ## 3.96.2 — 2026-12-16
 - The reason why a Linux / Windows host's check or update failed now reaches Central and the MCP. 3.96.1 assumed the agent already sent the host's error to Central, but it did not (the plaintext summary has the status only).
   - The agent sends `last_error` in `linux_hosts_status` / `windows_hosts_status`, only while the host's status is not ok, cut to 400 characters.

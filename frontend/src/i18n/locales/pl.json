@@ -1026,6 +1026,7 @@
         }
     },
     "linux": {
+        "lastUpgradeFailed": "Ostatnia aktualizacja nie powiodła się ({{when}}):",
         "fullScanHintText": "Ten skan obejmuje też podatności (CVE), wykrywanie hostów Windows/Dell, urządzenia Mikrotik/Cisco i odświeżenie wersji RouterOS na znanych urządzeniach — to jeden, wspólny mechanizm dla całej sieci, nie tylko Linuksa.",
         "settingsTitle": "Wspólne poświadczenie",
         "settingsHint": "Jedno poświadczenie SSH używane do wszystkich hostów Linux — bez wyboru per-host.",

@@ -553,6 +553,8 @@ function t_servers(McpContext $c, array $a): array {
                 $hosts[] = ['kind' => $kind] + mcp_pick($h, ['hostname', 'ip', 'os_name', 'distro_pretty', 'host_type', 'group', 'last_status', 'last_check_at',
                     'upgradable_count', 'reboot_required', 'reboot_required_since', 'reboot_since_source', 'license', 'last_upgrade_at', 'cpu_used_pct', 'mem_used_pct'])
                     + (($h['last_status'] ?? 'ok') !== 'ok' && !empty($h['last_error']) ? ['last_error' => mb_substr((string)$h['last_error'], 0, 400)] : [])
+                    + (!empty($h['last_upgrade_error']) ? ['last_upgrade_error' => mb_substr((string)$h['last_upgrade_error'], 0, 400),
+                                                          'last_upgrade_error_at' => $h['last_upgrade_error_at'] ?? null] : [])
                     + ['disks' => $disks];
             }
         }

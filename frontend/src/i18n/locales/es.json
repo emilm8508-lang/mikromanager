@@ -859,6 +859,7 @@
         }
     },
     "linux": {
+        "lastUpgradeFailed": "La última actualización falló ({{when}}):",
         "fullScanHintText": "Este escaneo también cubre vulnerabilidades CVE, detección de hosts Windows/Dell, dispositivos Mikrotik/Cisco y actualización de la versión de RouterOS en dispositivos conocidos — un mecanismo compartido para toda la red, no solo Linux.",
         "settingsTitle": "Credencial compartida",
         "settingsHint": "Una credencial SSH usada para todos los hosts Linux — sin selección por host.",

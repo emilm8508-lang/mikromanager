@@ -1213,6 +1213,9 @@ class LinuxHost(Base):
     last_resources_check_at = Column(DateTime, nullable=True)
     last_restart_at = Column(DateTime, nullable=True)
     last_restart_reason = Column(Text, nullable=True)
+    # 3.96.3: the last failed update, kept apart from last_status / last_error, which the next successful check overwrites
+    last_upgrade_error = Column(Text, nullable=True)
+    last_upgrade_error_at = Column(DateTime, nullable=True)
     group_id = Column(Integer, ForeignKey("host_groups.id"), nullable=True)   # operator-defined group (services/host_groups.py)
 
 
@@ -2053,6 +2056,10 @@ def _migrate_add_columns():
                 conn.execute(text("ALTER TABLE linux_hosts ADD COLUMN last_restart_at DATETIME"))
             if "last_restart_reason" not in lh_cols:
                 conn.execute(text("ALTER TABLE linux_hosts ADD COLUMN last_restart_reason TEXT"))
+            if "last_upgrade_error" not in lh_cols:
+                conn.execute(text("ALTER TABLE linux_hosts ADD COLUMN last_upgrade_error TEXT"))
+            if "last_upgrade_error_at" not in lh_cols:
+                conn.execute(text("ALTER TABLE linux_hosts ADD COLUMN last_upgrade_error_at DATETIME"))
 
     if "anomaly_events" in inspector.get_table_names():
         ae_cols = {c["name"] for c in inspector.get_columns("anomaly_events")}

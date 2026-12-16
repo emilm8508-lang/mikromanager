@@ -386,6 +386,11 @@ function HostCard({ host, selected, onToggleSelect, onRunScript }: {
       {host.last_status === 'error' && host.last_error && !job && (
         <p className="text-xs text-red-600">{host.last_error}</p>
       )}
+      {host.last_upgrade_error && host.last_upgrade_error !== host.last_error && !job && (
+        <p className="text-xs text-red-600">
+          {t('linux.lastUpgradeFailed', { when: host.last_upgrade_error_at ? new Date(host.last_upgrade_error_at + 'Z').toLocaleString() : '—' })} {host.last_upgrade_error}
+        </p>
+      )}
     </div>
   )
 }

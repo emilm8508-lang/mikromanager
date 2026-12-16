@@ -859,6 +859,7 @@
         }
     },
     "linux": {
+        "lastUpgradeFailed": "La dernière mise à jour a échoué ({{when}}) :",
         "fullScanHintText": "Ce scan couvre aussi les vulnérabilités CVE, la détection des hôtes Windows/Dell, les appareils Mikrotik/Cisco et la mise à jour de la version RouterOS des appareils connus — un mécanisme partagé pour tout le réseau, pas seulement Linux.",
         "settingsTitle": "Identifiant partagé",
         "settingsHint": "Un seul identifiant SSH utilisé pour tous les hôtes Linux — pas de sélection par hôte.",
