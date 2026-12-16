@@ -1505,6 +1505,7 @@ def public_summary() -> list:
                 "last_upgrade_at": h.last_upgrade_at.isoformat() if h.last_upgrade_at else None,
                 "last_check_at": h.last_check_at.isoformat() if h.last_check_at else None,
                 "last_status": h.last_status,
+                "last_error": (h.last_error or "")[:400] or None if h.last_status != "ok" else None,   # 3.96.1, only while it fails
                 "mem_used_pct": h.mem_used_pct, "mem_total_bytes": h.mem_total_bytes,
                 "cpu_used_pct": h.cpu_used_pct,
                 "disks": [{"drive_letter": d.drive_letter, "pct": d.pct, "total_bytes": d.total_bytes,

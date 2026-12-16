@@ -2,6 +2,12 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.96.2 — 2026-12-16
+- The reason why a Linux / Windows host's check or update failed now reaches Central and the MCP. 3.96.1 assumed the agent already sent the host's error to Central, but it did not (the plaintext summary has the status only).
+  - The agent sends `last_error` in `linux_hosts_status` / `windows_hosts_status`, only while the host's status is not ok, cut to 400 characters.
+  - A failed apt / dnf run now names its reason. The short error ("apt-get update failed (exit 100)") gets the first two error lines of apt / dnf themselves ("Err:", "E:", "W: GPG error", "Error: ...", which name the repository, key or package that failed), cut to 300 characters. Only these lines leave the command output. The same text is shown on the host's card in the agent.
+  - 2 new tests.
+
 ## 3.96.1 — 2026-12-16
 - The MCP now shows two things the agent already had but Central's answers left out:
   - `client_servers`: a host whose last check or update failed carries its `last_error` (cut to 400 characters). Until now only `last_status: error` was visible, without the reason.

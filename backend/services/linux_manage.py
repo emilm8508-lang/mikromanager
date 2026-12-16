@@ -490,6 +490,16 @@ def _reboot_check_command(pkg_mgr: str) -> str:
             "$(rpm -q --qf '%{INSTALLTIME}\n' kernel kernel-core kernel-uek 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -1) " + btime + " kernel; fi; true")
 
 
+_REASON = re.compile(r"^\s*(E:|Err:|W: GPG error|W: Failed to fetch|W: An error occurred|Error:|Curl error|dpkg: error)", re.I)
+
+
+def _reason(output: Optional[str]) -> str:
+    """3.96.1: why apt / dnf failed - the first two of its own error lines ("E: ...", "Err:...", "Error: ..."), cut to 300 characters,
+    appended to the short error. Only these lines leave the command output (they name the repository / key / package that failed)."""
+    lines = [l.strip() for l in (output or "").splitlines() if _REASON.match(l)]
+    return (" - " + " | ".join(lines[:2]))[:303] if lines else ""
+
+
 def _lock_message(output: str, pkg_mgr: str) -> Optional[str]:
     """Explicit recognition of the most common transient failure — another
     package-manager process (Ubuntu's unattended-upgrades timer, or a
@@ -565,11 +575,11 @@ async def _run_check(ip: str, username: str, password: str, pkg_mgr: str) -> dic
     if pkg_mgr == "dnf":
         # 0 = no updates, 100 = updates available, anything else = real error.
         if result["exit_code"] not in (0, 100):
-            return {"ok": False, "error": f"dnf check-update failed (exit {result['exit_code']})", "output": output}
+            return {"ok": False, "error": f"dnf check-update failed (exit {result['exit_code']})" + _reason(output), "output": output}
         packages = _parse_upgradable(output, pkg_mgr) if result["exit_code"] == 100 else []
     else:
         if result["exit_code"] != 0:
-            return {"ok": False, "error": f"apt-get update failed (exit {result['exit_code']})", "output": output}
+            return {"ok": False, "error": f"apt-get update failed (exit {result['exit_code']})" + _reason(output), "output": output}
         packages = _parse_upgradable(output, pkg_mgr)
 
     return {"ok": True, "count": len(packages), "packages": packages, "output": output}
@@ -699,7 +709,7 @@ async def upgrade_host(host_id: int) -> dict:
 
             lock_msg = _lock_message(upd["output"], pkg_mgr)
             if lock_msg or upd["exit_code"] != 0:
-                return _fail_job(host_id, ip, lock_msg or f"apt-get update failed (exit {upd['exit_code']})", upd["output"])
+                return _fail_job(host_id, ip, lock_msg or f"apt-get update failed (exit {upd['exit_code']})" + _reason(upd["output"]), upd["output"])
             update_log = upd["output"]
         else:
             update_log = ""  # dnf upgrade refreshes metadata itself, no separate step
@@ -719,7 +729,7 @@ async def upgrade_host(host_id: int) -> dict:
 
         lock_msg = _lock_message(up["output"], pkg_mgr)
         if lock_msg or up["exit_code"] != 0:
-            return _fail_job(host_id, ip, lock_msg or f"{pkg_mgr} upgrade failed (exit {up['exit_code']})", up["output"])
+            return _fail_job(host_id, ip, lock_msg or f"{pkg_mgr} upgrade failed (exit {up['exit_code']})" + _reason(up["output"]), up["output"])
 
         reboot_required, reboot_since, reboot_src = False, None, ""
         try:
@@ -1263,6 +1273,8 @@ def public_summary() -> list:
                 "last_upgrade_at": h.last_upgrade_at.isoformat() if h.last_upgrade_at else None,
                 "last_check_at": h.last_check_at.isoformat() if h.last_check_at else None,
                 "last_status": h.last_status,
+                # 3.96.1: the agent's own short error (apt/dnf's first error lines at most), only while the check / update fails
+                "last_error": (h.last_error or "")[:400] or None if h.last_status != "ok" else None,
                 "mem_used_pct": h.mem_used_pct, "mem_total_bytes": h.mem_total_bytes,
                 "cpu_used_pct": h.cpu_used_pct,
                 "reboot_required_since": h.reboot_required_since.isoformat() if getattr(h, "reboot_required_since", None) else None,
