@@ -341,6 +341,7 @@ function t_overview(McpContext $c, array $a): array {
             'outside_addresses_24h' => $soc['indicators']['total'] ?? null,
             // 3.94.14: last_scan - when the agent's last vulnerability scan ran, how it ended, and scheduled_missed for the weekly one
             'vulnerabilities' => $vul + ['last_scan' => $m['vuln_scan_last'] ?? null, 'recheck' => $m['vuln_reeval'] ?? null], 'servers' => $srv,
+            'endpoint_central' => $m['endpointcentral_sync'] ?? null,
         ];
     }
     return ['clients' => $out, 'note' => $out ? null : 'no client visible to this account'];
@@ -550,7 +551,9 @@ function t_servers(McpContext $c, array $a): array {
                                 'days_to_full' => $d['days_to_full'] ?? null];
                 }
                 $hosts[] = ['kind' => $kind] + mcp_pick($h, ['hostname', 'ip', 'os_name', 'distro_pretty', 'host_type', 'group', 'last_status', 'last_check_at',
-                    'upgradable_count', 'reboot_required', 'reboot_required_since', 'reboot_since_source', 'license', 'last_upgrade_at', 'cpu_used_pct', 'mem_used_pct']) + ['disks' => $disks];
+                    'upgradable_count', 'reboot_required', 'reboot_required_since', 'reboot_since_source', 'license', 'last_upgrade_at', 'cpu_used_pct', 'mem_used_pct'])
+                    + (($h['last_status'] ?? 'ok') !== 'ok' && !empty($h['last_error']) ? ['last_error' => mb_substr((string)$h['last_error'], 0, 400)] : [])
+                    + ['disks' => $disks];
             }
         }
         $bmc = [];

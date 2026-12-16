@@ -2,6 +2,12 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.96.1 — 2026-12-16
+- The MCP now shows two things the agent already had but Central's answers left out:
+  - `client_servers`: a host whose last check or update failed carries its `last_error` (cut to 400 characters). Until now only `last_status: error` was visible, without the reason.
+  - `clients_overview`: `endpoint_central`, the last pass of the hourly Endpoint Central read (3.96). It has the outcome, error, computers read, computers joined to assets, and for each list the rows and field names received. No computer names or addresses. `null` where Endpoint Central is not set up.
+- The agent sends the Endpoint Central summary to Central as `endpointcentral_sync`, in the plaintext part of the snapshot. Needs the agents updated and `ovh/mcp.php` uploaded.
+
 ## 3.96 — 2026-12-16
 - Endpoint Central (ManageEngine, on-premise) is now read once an hour, not only logged in to (`services/endpointcentral_sync.py`). Until now the connector could only test the login and show a raw answer; nothing collected its data.
   - Read-only: only GET requests to the documented API 1.4 lists `som/computers` (computers with an Endpoint Central agent, last contact), `patch/allsystems` (missing / installed / failed patches, health) and `inventory/scancomputers` (system, version, maker, model, serial), page by page. A fresh login every pass (accounts with 2FA log in with the stored TOTP secret, as before). The interval can be changed with `MIKROTIK_EC_SYNC_MIN` (default 60); the first pass is 5 minutes after the start.

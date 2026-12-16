@@ -659,6 +659,7 @@ async def _build_snapshot() -> dict:
         "vuln_findings_status": vuln_findings_status,
         "vuln_reeval": _vuln_reeval_status(),
         "vuln_scan_last": _vuln_scan_last(),
+        "endpointcentral_sync": _endpointcentral_sync(),
         "supply_chain_status": supply_chain_status,
         "linux_hosts_status": linux_hosts_status,
         "windows_hosts_status": windows_hosts_status,
@@ -733,6 +734,20 @@ def _vuln_scan_last() -> dict:
     try:
         from services import vuln_scan
         return vuln_scan.last_summary()
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"[:200]}
+
+
+def _endpointcentral_sync() -> Optional[dict]:
+    """3.96.1: the last pass of the hourly Endpoint Central read (services/endpointcentral_sync.py) - counts, outcome, the error and per list
+    the rows and field names; no computer names or addresses. None where Endpoint Central is not set up."""
+    try:
+        from services import endpointcentral_sync
+        st = endpointcentral_sync.status()
+        if not st.get("enabled"):
+            return None
+        return {"interval_min": st.get("interval_min"), "running": st.get("running"), "last_run": st.get("last_run"),
+                "computers": len(st.get("items") or []), "joined": sum(1 for x in st.get("items") or [] if x.get("asset_id"))}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"[:200]}
 
@@ -851,6 +866,7 @@ def _build_request_body_raw(snapshot: dict) -> tuple:
             "vuln_findings_status": snapshot.get("vuln_findings_status", []),
             "vuln_reeval": snapshot.get("vuln_reeval"),
             "vuln_scan_last": snapshot.get("vuln_scan_last"),
+            "endpointcentral_sync": snapshot.get("endpointcentral_sync"),
             "comm_status": snapshot.get("comm_status"),
             "soc_quality": snapshot.get("soc_quality"),
             "device_logs": snapshot.get("device_logs"),
