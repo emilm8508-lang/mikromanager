@@ -2,6 +2,13 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.96 — 2026-12-16
+- Endpoint Central (ManageEngine, on-premise) is now read once an hour, not only logged in to (`services/endpointcentral_sync.py`). Until now the connector could only test the login and show a raw answer; nothing collected its data.
+  - Read-only: only GET requests to the documented API 1.4 lists `som/computers` (computers with an Endpoint Central agent, last contact), `patch/allsystems` (missing / installed / failed patches, health) and `inventory/scancomputers` (system, version, maker, model, serial), page by page. A fresh login every pass (accounts with 2FA log in with the stored TOTP secret, as before). The interval can be changed with `MIKROTIK_EC_SYNC_MIN` (default 60); the first pass is 5 minutes after the start.
+  - A computer is joined to an asset by name (NetBIOS name, case and domain suffix ignored; when two assets have the name, also by address), or by address when it has no name. The asset's card gets an "Endpoint Central" section on the "Sprzęt" tab, and its empty system, version, maker, model and serial are filled. Only empty fields: a value from the agent's own scan or typed in is never overwritten, and a later credentialed scan replaces these. Every filled field is a history row with the source `endpoint_central`.
+  - The Endpoint Central panel on the Central page shows the last pass (outcome, computers read, joined, fields filled), what each of the three lists answered with the field names it had, the computers with their missing patches and their asset, and a "Fetch now" button (admin).
+  - Not checked against a live Endpoint Central: the answers are read tolerantly (the rows are the first list under `message_response`, each field looked up under its documented names, `"status":"error"` counts as an error), and the field names actually received are shown on the panel so the shape can be checked after the first pass. One list failing makes the pass "partial", not failed. 9 new tests with sample answers.
+
 ## 3.95.1 — 2026-12-13
 - The app's own confirm, question and message dialogs replace the browser's `window.confirm` / `prompt` / `alert` everywhere (`frontend/src/lib/dialogs.tsx`, 36 pages and components).
   - Seen: after ticking the browser's "prevent this page from creating additional dialogs", Central's update and restart commands silently did nothing. From then on the browser answers every `confirm` with "no" and every `prompt` with "cancel" without showing anything, until the tab is closed. The app's dialogs cannot be switched off that way.

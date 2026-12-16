@@ -19,6 +19,7 @@ import { UsersPanel } from './CentralUsers'
 import { Modal } from '../components/ui/Modal'
 import { NvdKeyPanel } from '../components/NvdKeyPanel'
 import { DellWarrantyPanel } from '../components/DellWarrantyPanel'
+import { EndpointCentralSync } from '../components/EndpointCentralSync'
 import { askConfirm, showMessage } from '../lib/dialogs'
 
 function formatAge(sec: number | null): string {
@@ -845,6 +846,7 @@ function EndpointCentralPanel() {
                 )
               )}
             </div>
+            {status?.enabled && <EndpointCentralSync />}
             {status?.enabled && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <p className="text-xs text-slate-500">{t('central.endpointcentralSampleHint')}</p>

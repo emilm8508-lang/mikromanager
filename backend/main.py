@@ -34,6 +34,7 @@ from services import audit as audit_svc
 from services import resource_monitor
 from services import dell_monitor
 from services import dell_warranty
+from services import endpointcentral_sync
 from services import host_monitor
 from services import host_services
 from services import fleet_schedule
@@ -77,6 +78,7 @@ async def lifespan(app: FastAPI):
     resource_monitor.start()
     dell_monitor.start()
     dell_warranty.start()                # Dell warranty from TechDirect, daily (services/dell_warranty.py)
+    endpointcentral_sync.start()         # Endpoint Central computers / patches / inventory, hourly (services/endpointcentral_sync.py)
     host_monitor.start()
     host_services.start()
     fleet_schedule.start()
@@ -134,6 +136,7 @@ async def lifespan(app: FastAPI):
         resource_monitor.stop()
         dell_monitor.stop()
         dell_warranty.stop()
+        endpointcentral_sync.stop()
         host_monitor.stop()
         host_services.stop()
         fleet_schedule.stop()

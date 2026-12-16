@@ -562,6 +562,21 @@ async def endpointcentral_sample(body: EndpointCentralSampleIn):
     return await endpointcentral_svc.fetch_sample(body.path)
 
 
+@router.get("/endpointcentral/sync")
+async def endpointcentral_sync_status():
+    """The hourly read-only sync (services/endpointcentral_sync.py): last pass and the computers read."""
+    from services import endpointcentral_sync
+    return endpointcentral_sync.status()
+
+
+@router.post("/endpointcentral/sync")
+async def endpointcentral_sync_run(session: dict = Depends(require_login)):
+    """One pass now. Only GET requests to Endpoint Central."""
+    _admin(session)
+    from services import endpointcentral_sync
+    return await endpointcentral_sync.run(trigger="manual")
+
+
 @router.get("/changelog")
 async def get_changelog():
     """In-app "Historia zmian" view — every entry ever added to

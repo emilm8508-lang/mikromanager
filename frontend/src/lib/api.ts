@@ -398,6 +398,42 @@ export interface EndpointCentralStatus {
   verify_ssl: boolean
 }
 
+export interface EndpointCentralComputer {
+  key: string
+  asset_id?: number | null
+  name?: string
+  domain?: string
+  ip?: string
+  os?: string
+  last_contact?: string
+  live?: boolean
+  health?: string
+  missing?: number
+  critical?: number
+  failed?: number
+}
+
+export interface EndpointCentralSyncRun {
+  started_at: string
+  finished_at?: string
+  trigger: string
+  outcome: 'ok' | 'partial' | 'error'
+  error: string | null
+  sources: Record<string, { ok: boolean; rows?: number; fields?: string[]; error?: string }>
+  computers: number
+  matched: number
+  assets_filled: number
+  fields_filled: number
+}
+
+export interface EndpointCentralSync {
+  enabled: boolean
+  interval_min: number
+  running: boolean
+  last_run: EndpointCentralSyncRun | null
+  items: EndpointCentralComputer[]
+}
+
 export interface EndpointCentralSample {
   ok: boolean
   status?: number
@@ -491,6 +527,8 @@ export const systemApi = {
     api.post<EndpointCentralStatus>('/system/endpointcentral/config', data).then(r => r.data),
   endpointcentralTest: () =>
     api.post<ConnectorTestResult & { api_version?: string }>('/system/endpointcentral/test').then(r => r.data),
+  endpointcentralSync: () => api.get<EndpointCentralSync>('/system/endpointcentral/sync').then(r => r.data),
+  endpointcentralSyncRun: () => api.post<EndpointCentralSyncRun & { ok: boolean }>('/system/endpointcentral/sync').then(r => r.data),
   endpointcentralSample: (path: string) =>
     api.post<EndpointCentralSample>('/system/endpointcentral/sample', { path }).then(r => r.data),
   firmwareCompliance: () => api.get<FirmwareComplianceReport>('/system/firmware-compliance').then(r => r.data),
