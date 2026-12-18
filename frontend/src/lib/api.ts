@@ -770,6 +770,20 @@ export interface CentralTunnelStatus {
   tunnel_name: string
   status: string
   detail: string | null
+  ipsec?: CentralIpsecWatch          // 3.97, site-to-site IPsec only (services/ipsec_watch.py)
+}
+export interface CentralIpsecWatch {
+  remote: string
+  traffic: 'ok' | 'no_reply' | 'no_outgoing' | 'idle' | 'none'
+  traffic_since: string | null
+  since: string | null
+  bytes_in: number
+  bytes_out: number
+  last_in: string | null
+  last_out: string | null
+  checked_at: string | null
+  policies: Array<{ src: string; dst: string; up: boolean }>
+  settings: { watch: boolean; idle_min: number; always: boolean }
 }
 
 // Redacted Hyper-V host+VM summary an agent includes in its snapshot
@@ -1385,6 +1399,7 @@ export type CentralAssetOp =
   | { op: 'delete'; ids: number[] }
   | { op: 'merge'; keep_id: number; drop_ids: number[] }
   | { op: 'not_duplicate'; ids: number[] }
+  | { op: 'tunnel_watch'; device: string; tunnel: string; watch: boolean; idle_min: number; always: boolean }
 
 export interface AssetPeripheralOut {
   id: number

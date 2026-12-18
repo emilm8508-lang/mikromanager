@@ -663,6 +663,8 @@
                     "eventVulnOverdue":  "Podatności po terminie SLA",
                     "eventTunnelDown":  "Tunel VPN padl (WireGuard/IPsec)",
                     "eventTunnelUp":  "Tunel VPN wrocil (WireGuard/IPsec)",
+                    "eventTunnelStalled":  "Tunel IPsec działa, ale ruch nie przechodzi",
+                    "eventTunnelFlowing":  "Ruch w tunelu IPsec znowu przechodzi",
                     "eventHypervVmDown":  "Hyper-V: maszyna wirtualna przestala dzialac",
                     "eventHypervVmUp":  "Hyper-V: maszyna wirtualna znowu dziala",
                     "eventHypervHostDown":  "Hyper-V: host nie odpowiada",
@@ -1716,6 +1718,7 @@
             "wan_ip_changed": "Zmienił się adres WAN",
             "wan_down": "Łącze WAN nie działa",
             "tunnel_down": "Tunel nie działa",
+            "tunnel_stalled": "Tunel działa, ale ruch nie przechodzi",
             "host_service_down": "Usługa nie działa",
             "asset_down": "Urządzenie nie odpowiada",
             "bizservice_problem": "Usługa biznesowa ma problem",
@@ -5421,5 +5424,30 @@
         "centralTitle": "Ruch sieciowy (NetFlow)",
         "centralNone": "Żaden agent nie ma jeszcze włączonego odbioru NetFlow.",
         "centralOk": "odbiera od {{n}} routerów"
+    },
+    "ipsecWatch": {
+        "column": "Ruch",
+        "settings": "Ustawienia monitorowania",
+        "off": "alerty wyłączone",
+        "remote": "Druga strona",
+        "checked": "Sprawdzono",
+        "watch": "Alarmuj, gdy ruch nie przechodzi lub tunel padnie",
+        "idle": "Alarm po ilu minutach bez ruchu (0 = wyłączony)",
+        "always": "Licz ciszę przez całą dobę (domyślnie pon.–pt. 8–16)",
+        "sent": "Wysłane. Agent zastosuje to w ciągu około 2 minut.",
+        "traffic": {
+            "ok": "przechodzi",
+            "no_reply": "brak odpowiedzi",
+            "no_outgoing": "nic nie wychodzi",
+            "idle": "cisza",
+            "none": "brak danych o ruchu"
+        },
+        "hint": {
+            "ok": "Liczniki tunelu rosną albo cisza jest krótsza niż ustawiony próg.",
+            "no_reply": "Wysyłamy, ale nic nie wraca. Sprawdź drugą stronę: zaporę i trasę powrotną.",
+            "no_outgoing": "Odbieramy, ale nic nie wychodzi. Sprawdź NAT i trasy na naszym routerze.",
+            "idle": "Tunel przenosił ruch, a teraz liczniki stoją.",
+            "none": "Od początku obserwacji nie było ruchu albo router nie podaje liczników. Ten stan nie wywołuje alarmu."
+        }
     }
 }

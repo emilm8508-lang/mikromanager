@@ -6,6 +6,7 @@ import { VENDOR_LABELS, COMPONENT_ICONS, ComponentTile, DELL_COMPONENT_KEYS } fr
 import { DellServerDetail, DellSummaryStats } from '../components/DellServerDetail'
 import { Modal } from '../components/ui/Modal'
 import { HostUtilizationRow, UtilizationTile, temperatureColor } from '../components/UtilizationTile'
+import { IpsecTunnelWatch } from '../components/IpsecTunnelWatch'
 import { askConfirm, askText, showMessage } from '../lib/dialogs'
 
 function formatDate(iso: string): string {
@@ -362,6 +363,8 @@ function RulesPanel({ channels, tenants }: { channels: AlertChannel[]; tenants: 
                 <option value="vuln_overdue">{t('alerts.eventVulnOverdue')}</option>
                 <option value="tunnel_down">{t('alerts.eventTunnelDown')}</option>
                 <option value="tunnel_up">{t('alerts.eventTunnelUp')}</option>
+                <option value="tunnel_stalled">{t('alerts.eventTunnelStalled')}</option>
+                <option value="tunnel_flowing">{t('alerts.eventTunnelFlowing')}</option>
                 <option value="hyperv_vm_down">{t('alerts.eventHypervVmDown')}</option>
                 <option value="hyperv_vm_up">{t('alerts.eventHypervVmUp')}</option>
                 <option value="hyperv_host_down">{t('alerts.eventHypervHostDown')}</option>
@@ -1635,6 +1638,7 @@ function TunnelCentralPanel() {
                 <th>{t('tunnelCentral.type')}</th>
                 <th>{t('tunnelCentral.name')}</th>
                 <th>{t('tunnelCentral.status')}</th>
+                <th>{t('ipsecWatch.column')}</th>
               </tr>
             </thead>
             <tbody>
@@ -1659,6 +1663,7 @@ function TunnelCentralPanel() {
                       <span className="ml-1 text-xs text-slate-400">{tunnel.detail}</span>
                     )}
                   </td>
+                  <td className="py-1"><IpsecTunnelWatch tenant={tenant} tunnel={tunnel} /></td>
                 </tr>
               ))}
             </tbody>

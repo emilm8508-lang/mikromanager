@@ -342,6 +342,11 @@ function t_overview(McpContext $c, array $a): array {
             // 3.94.14: last_scan - when the agent's last vulnerability scan ran, how it ended, and scheduled_missed for the weekly one
             'vulnerabilities' => $vul + ['last_scan' => $m['vuln_scan_last'] ?? null, 'recheck' => $m['vuln_reeval'] ?? null], 'servers' => $srv,
             'endpoint_central' => $m['endpointcentral_sync'] ?? null,
+            // 3.97: site-to-site IPsec - up / down and whether traffic passes (ok, no_reply, no_outgoing, idle, none)
+            'ipsec_tunnels' => array_values(array_map(function ($t) {
+                return mcp_pick($t, ['device_name', 'tunnel_name', 'status', 'detail'])
+                    + mcp_pick($t['ipsec'], ['remote', 'traffic', 'traffic_since', 'bytes_in', 'bytes_out', 'last_in', 'last_out', 'checked_at', 'policies']);
+            }, array_filter((array)($m['tunnel_status'] ?? []), function ($t) { return is_array($t) && is_array($t['ipsec'] ?? null); }))),
         ];
     }
     return ['clients' => $out, 'note' => $out ? null : 'no client visible to this account'];

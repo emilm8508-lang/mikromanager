@@ -1549,6 +1549,7 @@
             "wan_ip_changed": "WAN address changed",
             "wan_down": "WAN link down",
             "tunnel_down": "Tunnel down",
+            "tunnel_stalled": "Tunnel up but no traffic passes",
             "host_service_down": "Service not running",
             "asset_down": "Device not answering",
             "bizservice_problem": "Business service impaired",
@@ -5001,5 +5002,30 @@
         "centralTitle": "Network flows (NetFlow)",
         "centralNone": "No agent receives NetFlow yet.",
         "centralOk": "receiving from {{n}} routers"
+    },
+    "ipsecWatch": {
+        "column": "Traffic",
+        "settings": "Monitoring settings",
+        "off": "alerts off",
+        "remote": "Other side",
+        "checked": "Checked",
+        "watch": "Alert when no traffic passes or the tunnel goes down",
+        "idle": "Alert after this many minutes without traffic (0 = off)",
+        "always": "Count silence around the clock (default Mon–Fri 8–16)",
+        "sent": "Sent. The agent applies it within about 2 minutes.",
+        "traffic": {
+            "ok": "passes",
+            "no_reply": "no reply",
+            "no_outgoing": "nothing leaves",
+            "idle": "silent",
+            "none": "no traffic data"
+        },
+        "hint": {
+            "ok": "The tunnel's counters grow, or the silence is shorter than the limit set.",
+            "no_reply": "We send but nothing comes back. Check the other side: firewall and return route.",
+            "no_outgoing": "We receive but nothing leaves. Check NAT and routes on our router.",
+            "idle": "The tunnel used to carry traffic and the counters now stand still.",
+            "none": "No traffic since the watching began, or the router gives no counters. This state does not alert."
+        }
     }
 }

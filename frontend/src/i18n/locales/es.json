@@ -1549,6 +1549,7 @@
             "wan_ip_changed": "Cambió la dirección WAN",
             "wan_down": "Enlace WAN caído",
             "tunnel_down": "Túnel caído",
+            "tunnel_stalled": "Túnel activo, pero no pasa tráfico",
             "host_service_down": "Servicio detenido",
             "asset_down": "El dispositivo no responde",
             "bizservice_problem": "Servicio de negocio afectado",
@@ -5001,5 +5002,30 @@
         "centralTitle": "Flujos de red (NetFlow)",
         "centralNone": "Ningún agente recibe NetFlow todavía.",
         "centralOk": "recibe de {{n}} routers"
+    },
+    "ipsecWatch": {
+        "column": "Tráfico",
+        "settings": "Ajustes de supervisión",
+        "off": "alertas desactivadas",
+        "remote": "Otro extremo",
+        "checked": "Comprobado",
+        "watch": "Avisar si no pasa tráfico o el túnel cae",
+        "idle": "Avisar tras estos minutos sin tráfico (0 = desactivado)",
+        "always": "Contar el silencio todo el día (por defecto lun–vie 8–16)",
+        "sent": "Enviado. El agente lo aplicará en unos 2 minutos.",
+        "traffic": {
+            "ok": "pasa",
+            "no_reply": "sin respuesta",
+            "no_outgoing": "no sale nada",
+            "idle": "silencio",
+            "none": "sin datos de tráfico"
+        },
+        "hint": {
+            "ok": "Los contadores del túnel crecen o el silencio es menor que el límite.",
+            "no_reply": "Enviamos, pero no vuelve nada. Revise el otro extremo: cortafuegos y ruta de retorno.",
+            "no_outgoing": "Recibimos, pero no sale nada. Revise NAT y rutas en nuestro router.",
+            "idle": "El túnel llevaba tráfico y ahora los contadores están parados.",
+            "none": "Sin tráfico desde que empezó la supervisión, o el router no da contadores. Este estado no genera alertas."
+        }
     }
 }

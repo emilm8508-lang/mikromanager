@@ -1325,14 +1325,19 @@ try {
             $tenant = $_GET['tenant'] ?? '';
             $op_json = (string)($_GET['op'] ?? '');
             $op = json_decode($op_json, true);
-            $ops_ok = ['set', 'delete', 'merge', 'not_duplicate'];
+            $ops_ok = ['set', 'delete', 'merge', 'not_duplicate', 'tunnel_watch'];
             $ids_ok = function ($v, $max) { return is_array($v) && count($v) > 0 && count($v) <= $max && count(array_filter($v, function ($i) { return is_int($i) && $i > 0; })) === count($v); };
             $valid = is_array($op) && in_array($op['op'] ?? '', $ops_ok, true) && strlen($op_json) <= 4000
-                && ($op['op'] === 'merge' ? (is_int($op['keep_id'] ?? null) && $op['keep_id'] > 0 && $ids_ok($op['drop_ids'] ?? null, 20))
-                                          : $ids_ok($op['ids'] ?? null, 500));
+                && ($op['op'] === 'tunnel_watch'
+                    // 3.97: how a site-to-site IPsec tunnel is watched; the agent takes it only for a tunnel it knows
+                    ? (is_string($op['device'] ?? null) && $op['device'] !== '' && is_string($op['tunnel'] ?? null) && $op['tunnel'] !== ''
+                       && is_bool($op['watch'] ?? null) && is_bool($op['always'] ?? null)
+                       && is_int($op['idle_min'] ?? null) && $op['idle_min'] >= 0 && $op['idle_min'] <= 10080)
+                    : ($op['op'] === 'merge' ? (is_int($op['keep_id'] ?? null) && $op['keep_id'] > 0 && $ids_ok($op['drop_ids'] ?? null, 20))
+                                          : $ids_ok($op['ids'] ?? null, 500)));
             if ($tenant === '' || !$valid) {
                 http_response_code(400);
-                echo json_encode(['error' => 'tenant and op (JSON: set | delete | merge | not_duplicate with asset ids, up to 4000 bytes) required']);
+                echo json_encode(['error' => 'tenant and op (JSON: set | delete | merge | not_duplicate with asset ids, or tunnel_watch, up to 4000 bytes) required']);
                 break;
             }
             require_tenant($identity, $tenant);

@@ -212,6 +212,23 @@ function alerts_format_message(string $tenant, array $event, array $rule): strin
             return "✅ {$prefix}Łącze WAN ponownie działa\n"
                  . "Tenant: {$tenant}\n"
                  . "Urządzenie: {$device} ({$iface})";
+        case 'tunnel_down':
+        case 'tunnel_up':
+        case 'tunnel_stalled':
+        case 'tunnel_flowing':
+            $head = ['tunnel_down' => '🔴 %sTunel VPN nie działa', 'tunnel_up' => '✅ %sTunel VPN ponownie działa',
+                     'tunnel_stalled' => '🟠 %sTunel VPN jest zestawiony, ale ruch nie przechodzi', 'tunnel_flowing' => '✅ %sRuch w tunelu VPN znowu przechodzi'][$type];
+            $why = ['no_reply' => 'wysyłamy, nic nie wraca - sprawdź drugą stronę (zapora, trasa powrotna)',
+                    'no_outgoing' => 'odbieramy, nic nie wychodzi - sprawdź NAT i trasy na naszym routerze',
+                    'idle' => 'liczniki pakietów stoją', 'phase1' => 'brak połączenia z drugą stroną (faza 1)',
+                    'phase2' => 'faza 1 działa, faza 2 nie jest zestawiona'][$event['problem'] ?? ''] ?? '';
+            $msg = str_replace('%s', $prefix, $head) . "\n"
+                 . "Tenant: {$tenant}\n"
+                 . "Urządzenie: {$device}\n"
+                 . 'Tunel: ' . ($event['tunnel_name'] ?? '?') . ' (' . ($event['tunnel_type'] ?? '?') . ')';
+            if (!empty($event['remote'])) $msg .= "\nDruga strona: {$event['remote']}";
+            if ($why !== '') $msg .= "\nPrzyczyna: {$why}";
+            return $msg;
         case 'wan_ip_changed':
             $iface = $event['iface'] ?? '?';
             $old_ip = $event['old_ip'] ?? '?';

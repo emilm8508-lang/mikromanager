@@ -1549,6 +1549,7 @@
             "wan_ip_changed": "WAN-Adresse geändert",
             "wan_down": "WAN-Verbindung ausgefallen",
             "tunnel_down": "Tunnel ausgefallen",
+            "tunnel_stalled": "Tunnel steht, aber kein Verkehr geht durch",
             "host_service_down": "Dienst läuft nicht",
             "asset_down": "Gerät antwortet nicht",
             "bizservice_problem": "Geschäftsdienst beeinträchtigt",
@@ -5001,5 +5002,30 @@
         "centralTitle": "Netzwerkflüsse (NetFlow)",
         "centralNone": "Noch kein Agent empfängt NetFlow.",
         "centralOk": "empfängt von {{n}} Routern"
+    },
+    "ipsecWatch": {
+        "column": "Datenverkehr",
+        "settings": "Überwachungseinstellungen",
+        "off": "Alarme aus",
+        "remote": "Gegenstelle",
+        "checked": "Geprüft",
+        "watch": "Alarm, wenn kein Verkehr durchgeht oder der Tunnel ausfällt",
+        "idle": "Alarm nach so vielen Minuten ohne Verkehr (0 = aus)",
+        "always": "Stille rund um die Uhr zählen (Standard Mo–Fr 8–16)",
+        "sent": "Gesendet. Der Agent übernimmt es in etwa 2 Minuten.",
+        "traffic": {
+            "ok": "läuft",
+            "no_reply": "keine Antwort",
+            "no_outgoing": "nichts geht raus",
+            "idle": "still",
+            "none": "keine Verkehrsdaten"
+        },
+        "hint": {
+            "ok": "Die Zähler des Tunnels steigen, oder die Stille ist kürzer als der Grenzwert.",
+            "no_reply": "Wir senden, aber nichts kommt zurück. Gegenstelle prüfen: Firewall und Rückroute.",
+            "no_outgoing": "Wir empfangen, aber nichts geht raus. NAT und Routen auf unserem Router prüfen.",
+            "idle": "Der Tunnel hatte Verkehr, jetzt stehen die Zähler still.",
+            "none": "Seit Beginn der Überwachung kein Verkehr, oder der Router liefert keine Zähler. Dieser Zustand löst keinen Alarm aus."
+        }
     }
 }

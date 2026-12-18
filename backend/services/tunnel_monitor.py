@@ -30,7 +30,7 @@ from sqlalchemy import select
 from models.database import SessionLocal, Device, Credential
 from services.device_client import build_client
 from services.mikrotik_client import MikrotikClient
-from services import activity
+from services import activity, ipsec_watch
 
 
 _TUNNEL_STATE_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "tunnel_state.json")
@@ -281,6 +281,36 @@ async def _scan_all_tunnels() -> List[dict]:
     return current
 
 
+async def _collect_ipsec_events() -> List[dict]:
+    """Site-to-site IPsec (services/ipsec_watch.py): every router that is due, each with its own interval."""
+    with SessionLocal() as db:
+        pairs = [(d, c) for d, c in db.execute(
+            select(Device, Credential).join(Credential, Device.credential_id == Credential.id)).all()
+            if (d.vendor or "mikrotik").lower() == "mikrotik"]
+    sem = asyncio.Semaphore(5)
+
+    async def _one(device, cred):
+        async with sem:
+            try:
+                client = build_client(device, cred)
+                if not isinstance(client, MikrotikClient):
+                    return []
+                return await asyncio.wait_for(
+                    ipsec_watch.check_device(device.id, device.identity or device.name or device.ip, client), timeout=25)
+            except Exception as e:
+                print(f"[tunnel_monitor] ipsec check of device {device.id}: {type(e).__name__}: {e}")
+                return []
+
+    return [e for r in await asyncio.gather(*[_one(d, c) for d, c in pairs]) for e in r]
+
+
+def _with_ipsec_rows(current: List[dict]) -> List[dict]:
+    """The hourly list with the site-to-site IPsec rows in place of the plain phase 1 rows of the same peers."""
+    rows = ipsec_watch.rows()
+    known = {(r["device_id"], r["ipsec"]["remote"]) for r in rows}
+    return [t for t in current if not (t["tunnel_type"] == "ipsec" and (t["device_id"], t["tunnel_name"].split(":")[0]) in known)] + rows
+
+
 async def collect_tunnel_events() -> List[dict]:
     """Compare each tunnel's current status (from _scan_all_tunnels()'s own
     TTL-cached scan — calling this every ~2 min uplink cycle costs nothing
@@ -293,12 +323,20 @@ async def collect_tunnel_events() -> List[dict]:
     edge_discovery.collect_wan_change_events: a transient miss must not be
     treated as "first seen" next time it succeeds."""
     current = await _scan_all_tunnels()
+    ipsec_events = await _collect_ipsec_events()
 
     global _last_status
-    _last_status = current
+    _last_status = _with_ipsec_rows(current)
+    # the plain rows of these peers are gone: ipsec_watch reports their changes
+    current = [t for t in _last_status if not t.get("ipsec")]
 
     state = _load_state()
-    events: List[dict] = []
+    events: List[dict] = list(ipsec_events)
+    for e in ipsec_events:
+        try:
+            activity.record(e["type"], device_name=e["device_name"], tunnel_type="ipsec", tunnel_name=e["tunnel_name"], problem=e.get("problem"))
+        except Exception as err:
+            print(f"[tunnel_monitor] activity record error: {err}")
     for t in current:
         key = f"{t['device_id']}:{t['tunnel_type']}:{t['tunnel_name']}"
         prev_status = state.get(key)
@@ -341,4 +379,6 @@ def public_summary() -> List[dict]:
         "tunnel_name": t["tunnel_name"],
         "status": t["status"],
         "detail": t.get("detail"),
-    } for t in _last_status]
+        # 3.97: site-to-site IPsec only - remote address, traffic state, bytes both ways, policies, the watch settings
+        **({"ipsec": t["ipsec"]} if t.get("ipsec") else {}),
+    } for t in _with_ipsec_rows([t for t in _last_status if not t.get("ipsec")])]

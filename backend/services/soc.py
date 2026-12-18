@@ -66,6 +66,8 @@ CATALOG: Dict[str, tuple] = {
     "wan_up":                     ("wan", "recovery", "availability", "high", None, "WAN link up"),
     "tunnel_down":                ("tunnel", "problem", "availability", "high", None, "Tunnel down"),
     "tunnel_up":                  ("tunnel", "recovery", "availability", "high", None, "Tunnel up"),
+    "tunnel_stalled":             ("tunnelflow", "problem", "availability", "high", None, "Tunnel up but no traffic passes"),
+    "tunnel_flowing":             ("tunnelflow", "recovery", "availability", "high", None, "Traffic passes through the tunnel again"),
     "host_service_down":          ("service", "problem", "availability", "medium", None, "Service not running"),
     "host_service_up":            ("service", "recovery", "availability", "medium", None, "Service running"),
     "asset_down":                 ("assetdown", "problem", "availability", "high", None, "Device not answering"),
@@ -106,7 +108,7 @@ _DETAIL_KEYS = ("tunnel_type", "tunnel_name", "iface", "interface", "service_nam
                 "mount", "vm_name", "kind", "signature")
 # what of an event is kept as the alert's evidence
 _EVIDENCE_KEYS = ("sources", "users", "count", "window_sec", "threshold", "log_message", "log_time", "rule_level", "rule_id", "rule_description",
-                  "agent_name", "plugin_output", "state_name", "status_name", "message", "sensor_name", "service", "tunnel_type", "tunnel_name",
+                  "agent_name", "plugin_output", "state_name", "status_name", "message", "sensor_name", "service", "tunnel_type", "tunnel_name", "problem", "remote",
                   "iface", "interface", "detail", "from_state", "to_state", "duration_sec", "description", "mount", "vm_name", "groups", "mitre",
                   "src_ip", "user", "location", "path", "cve", "package", "vuln_severity", "tactics", "full_log", "affected")
 

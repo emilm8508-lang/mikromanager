@@ -1284,7 +1284,7 @@ def stop():
 
 # ── edits from Central (3.70): the asset_op command, signed like every other command (services/uplink.py) ─────────────────────────────
 
-CENTRAL_OPS = ("set", "delete", "merge", "not_duplicate")
+CENTRAL_OPS = ("set", "delete", "merge", "not_duplicate", "tunnel_watch")
 
 
 def apply_central_op(op: dict, who: str = "Centrala") -> dict:
@@ -1293,13 +1293,20 @@ def apply_central_op(op: dict, who: str = "Centrala") -> dict:
       delete         {"ids": [...]}                               - a wrong entry (it comes back only if a source still reports it)
       merge          {"keep_id": n, "drop_ids": [...]}             - duplicates joined into one
       not_duplicate  {"ids": [...]}                               - a candidate group the operator says are different devices
+      tunnel_watch   {"device", "tunnel", "watch", "idle_min", "always"} - not an asset: how a site-to-site IPsec tunnel is watched (3.97)
     Only these, only on this agent's own assets (the ids are its own); values outside the lists are refused."""
     from services import asset_merge, activity
     kind = str(op.get("op") or "")
     try:
         if kind not in CENTRAL_OPS:
             raise ValueError("unknown operation")
-        if kind == "merge":
+        if kind == "tunnel_watch":
+            from services import ipsec_watch
+            if not isinstance(op.get("watch"), bool) or not isinstance(op.get("always"), bool):
+                raise ValueError("watch and always are true or false")
+            ipsec_watch.set_settings(str(op.get("device") or ""), str(op.get("tunnel") or ""), op["watch"], int(op.get("idle_min") or 0), op["always"])
+            out = {"ok": True, "error": None}
+        elif kind == "merge":
             keep = int(op.get("keep_id") or 0)
             drop = [int(i) for i in (op.get("drop_ids") or []) if str(i).isdigit()][:20]
             r = asset_merge.merge(keep, drop)

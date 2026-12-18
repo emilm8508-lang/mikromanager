@@ -2,6 +2,18 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.97 — 2026-12-18
+- Site-to-site IPsec tunnels are watched for traffic, not only for being up (`services/ipsec_watch.py`).
+  - Seen in production: a tunnel stayed established for days while nothing passed through it, and nothing alerted. Only phase 1 was looked at, once an hour, and a peer that left the router's active list never became "down".
+  - Every 5 minutes (`MIKROTIK_IPSEC_CHECK_MIN`) the agent reads the policies, active peers and SA counters of the routers that have site-to-site policies (read-only; other routers are asked once an hour). A read that fails changes nothing.
+  - Down: phase 1, or phase 2 of every policy, missing in 2 checks in a row. The existing events `tunnel_down` / `tunnel_up`, now with the phase that is missing.
+  - New events `tunnel_stalled` / `tunnel_flowing` (SOC alert, high, closed by itself; selectable in Central's alert rules): the tunnel is up but we only send (`no_reply`), only receive (`no_outgoing`), each after 3 checks, or the counters stand still (`idle`, 120 minutes by default, counted Monday-Friday 8-16). A tunnel that never carried traffic since the watching began is shown as such and does not alert.
+  - Central, "VPN tunnels": a traffic column with bytes both ways, the time of the last traffic, the policies, and per-tunnel settings (alerts on / off, the idle limit, count round the clock). They reach the agent as the operation `tunnel_watch`, checked by the agent and taken only for a tunnel it knows.
+  - MCP: `clients_overview` has `ipsec_tunnels` per client.
+  - The SA list may carry encryption keys when the router account is allowed to see them: only the addresses, SPI, state and counters are kept.
+  - Such a tunnel is now listed under its peer's name instead of its remote address.
+  - 16 new tests. Not checked on a real router, in a browser, or with a PHP linter. The counter names (`current-bytes`, `current-packets`) could not be confirmed in MikroTik's documentation.
+
 ## 3.96.3 — 2026-12-16
 - Linux: a failed update no longer disappears at the next check.
   - Seen: two Checkmk servers kept 13 and 65 pending updates for days with no error to show. The update job wrote its error into the host's status, and the next successful hourly check set it back to "ok" and cleared it.

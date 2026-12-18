@@ -1060,6 +1060,16 @@ class MikrotikClient:
                     p["status"] = "up" if str(p.get("state", "")).lower() == "established" else "down"
         return {"peers": peers, "error": None}
 
+    async def get_ipsec_list(self, name: str) -> list:
+        """/ip ipsec policy | active-peers, raw (services/ipsec_watch.py). Raises when the router cannot be read."""
+        rows = await self._rest_or_api(f"ip/ipsec/{name}", f"/ip/ipsec/{name}")
+        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+    async def get_ipsec_sa_traffic(self) -> list:
+        """/ip ipsec installed-sa with the counters only: the answer may carry the SA's keys, which must not leave this method."""
+        keep = ("spi", "src-address", "dst-address", "state", "current-bytes", "current-packets")
+        return [{k: r[k] for k in keep if k in r} for r in await self.get_ipsec_list("installed-sa")]
+
     async def get_simple_tunnel_interfaces(self) -> dict:
         """EoIP/VXLAN/GRE/IPIP — plain interface objects (unlike WireGuard/
         IPsec, which have their own peer-state semantics). RouterOS's own

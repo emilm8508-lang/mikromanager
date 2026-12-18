@@ -1549,6 +1549,7 @@
             "wan_ip_changed": "L'adresse WAN a changé",
             "wan_down": "Lien WAN coupé",
             "tunnel_down": "Tunnel coupé",
+            "tunnel_stalled": "Tunnel actif, mais aucun trafic ne passe",
             "host_service_down": "Service arrêté",
             "asset_down": "L'appareil ne répond pas",
             "bizservice_problem": "Service métier dégradé",
@@ -5001,5 +5002,30 @@
         "centralTitle": "Flux réseau (NetFlow)",
         "centralNone": "Aucun agent ne reçoit encore de NetFlow.",
         "centralOk": "reçoit de {{n}} routeurs"
+    },
+    "ipsecWatch": {
+        "column": "Trafic",
+        "settings": "Réglages de surveillance",
+        "off": "alertes désactivées",
+        "remote": "Autre côté",
+        "checked": "Vérifié",
+        "watch": "Alerter si aucun trafic ne passe ou si le tunnel tombe",
+        "idle": "Alerter après ce nombre de minutes sans trafic (0 = désactivé)",
+        "always": "Compter le silence 24 h/24 (par défaut lun–ven 8–16)",
+        "sent": "Envoyé. L'agent l'appliquera dans environ 2 minutes.",
+        "traffic": {
+            "ok": "passe",
+            "no_reply": "pas de réponse",
+            "no_outgoing": "rien ne sort",
+            "idle": "silence",
+            "none": "pas de données de trafic"
+        },
+        "hint": {
+            "ok": "Les compteurs du tunnel augmentent, ou le silence est plus court que la limite.",
+            "no_reply": "Nous envoyons, mais rien ne revient. Vérifiez l'autre côté : pare-feu et route de retour.",
+            "no_outgoing": "Nous recevons, mais rien ne sort. Vérifiez le NAT et les routes sur notre routeur.",
+            "idle": "Le tunnel transportait du trafic et les compteurs sont maintenant figés.",
+            "none": "Aucun trafic depuis le début de la surveillance, ou le routeur ne donne pas de compteurs. Cet état ne déclenche pas d'alerte."
+        }
     }
 }

@@ -239,7 +239,7 @@ export function buildSec(parts: SecPart[]): SecData {
   let tun = 0, tunBad = 0, wan = 0, wanBad = 0, hvHosts = 0, hvDown = 0, vms = 0, vmsBad = 0, dell = 0, dellBad = 0, dellWarn = 0
   let prtgBad = 0, cmkBad = 0, hmTotal = 0, hmDown = 0, devTotal = 0, devOff = 0, scTotal = 0, scBad = 0
   for (const p of parts) {
-    for (const t of arr(p.data.tunnel_status)) { tun++; if (t.status !== 'up') tunBad++ }
+    for (const t of arr(p.data.tunnel_status)) { tun++; if (t.status !== 'up' || ['no_reply', 'no_outgoing', 'idle'].includes(t.ipsec?.traffic)) tunBad++ }
     for (const w of arr(p.data.wan_link_status)) { wan++; if (w.status !== 'up') wanBad++ }
     for (const h of arr(p.data.hyperv_status)) {
       hvHosts++; if (h.status === 'error') hvDown++
