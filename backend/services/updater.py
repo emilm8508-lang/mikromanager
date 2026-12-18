@@ -82,6 +82,20 @@ def read_git_info() -> dict:
     return info
 
 
+# The commit this PROCESS was started from. The files on disk move on at "git reset", minutes before the restart - and for good when pip or
+# npm fails after it: the agent then ran old code while reporting the new commit (seen: an "updated" agent without the new data).
+RUNNING = {**read_git_info(), "started_at": datetime.utcnow().isoformat()}
+
+
+def process_info() -> dict:
+    """What runs against what is on disk, for Central."""
+    disk = read_git_info().get("commit")
+    run = RUNNING.get("commit")
+    return {"started_at": RUNNING["started_at"] + "Z", "running_commit": run, "files_commit": disk,
+            "restart_needed": bool(run and disk and run != disk), "update_in_progress": _state["in_progress"],
+            "update_error": _state["last_error"]}
+
+
 def _npm_cmd() -> str:
     """Return the right npm executable name for this platform."""
     if sys.platform == "win32":

@@ -2,6 +2,13 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.97.2 — 2026-12-18
+- The agent reports the version that runs, not the one on disk.
+  - An update moves the files first and restarts the process last. When pip or npm failed in between there was no restart, but the agent already reported the new commit, so Central showed it as updated while old code was running.
+  - `agent_commit` is now the commit the process was started from. Central then offers the update again for such an agent.
+  - New `agent_process` (also in MCP `clients_overview`): start time, running commit, commit of the files, `restart_needed`, update in progress, and the error of the last update.
+  - 1 new test.
+
 ## 3.97.1 — 2026-12-18
 - IPsec watch: the tunnels are read before the hourly scan of all devices, routers with known tunnels first. At a site with many dead addresses the first reading waited behind that scan.
   - A device that cannot be read and has no known tunnel is asked again after 15 minutes, not after 5.

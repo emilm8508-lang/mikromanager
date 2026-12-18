@@ -330,6 +330,8 @@ function t_overview(McpContext $c, array $a): array {
         }
         $out[] = [
             'tenant' => $r['tenant'], 'agent_reporting' => $r['online'], 'last_seen' => $r['last_seen'], 'agent_version' => $m['agent_version'] ?? ($m['agent_commit'] ?? null),
+            // 3.97.2: the process against the files - restart_needed / update_error when an update stopped half way
+            'agent_process' => $m['agent_process'] ?? null,
             'alerts' => mcp_pick($st, ['open', 'new', 'critical', 'high', 'by_severity']),
             'risk_levels' => $soc['risk']['levels'] ?? null, 'down' => $av['down'] ?? null, 'unreachable' => $av['unreachable'] ?? null,
             'anomalies' => $an ? ['open' => count((array)($an['open'] ?? [])), 'events_30d' => $an['events_30d'] ?? null, 'precision' => $an['precision'] ?? null] : null,

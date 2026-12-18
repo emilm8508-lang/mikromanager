@@ -258,7 +258,12 @@ async def _build_snapshot() -> dict:
     except Exception:
         crit_logs = []
 
-    git_info = updater.read_git_info()
+    git_info = updater.RUNNING if updater.RUNNING.get("commit") else updater.read_git_info()      # the code that runs, not the files
+    try:
+        agent_process = updater.process_info()
+    except Exception as e:
+        print(f"[uplink] process info error: {e}")
+        agent_process = None
 
     try:
         alert_events = await _bounded(alerts.collect_alert_events())
@@ -647,6 +652,7 @@ async def _build_snapshot() -> dict:
         "sent_at_iso": datetime.utcnow().isoformat(),
         "agent_version": changelog.current_version(),
         "agent_commit": git_info.get("commit"),
+        "agent_process": agent_process,
         "agent_commit_time": git_info.get("commit_time"),
         "agent_branch": git_info.get("branch"),
         "devices_count": len(dev_list),
@@ -838,6 +844,7 @@ def _build_request_body_raw(snapshot: dict) -> tuple:
             "devices_count": snapshot.get("devices_count"),
             "devices_online": snapshot.get("devices_online"),
             "agent_commit": snapshot.get("agent_commit"),
+            "agent_process": snapshot.get("agent_process"),
             "agent_commit_time": snapshot.get("agent_commit_time"),
             "alert_events": snapshot.get("alert_events", []),
             "edge_ips": snapshot.get("edge_ips", []),
