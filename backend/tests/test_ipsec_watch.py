@@ -144,6 +144,7 @@ class Device(unittest.TestCase):
         swap(self, iw, "_PATH", os.path.join(d.name, "w.json"))
         swap(self, iw, "_next", {})
         swap(self, iw, "_rows", {})
+        swap(self, iw, "_reads", {})
         self.c = Fake()
 
     def run_at(self, minute):
@@ -160,6 +161,31 @@ class Device(unittest.TestCase):
         self.assertEqual(iw.load()["tunnels"]["R1|lab"]["status"], "up")                   # not read is not down
         r = iw.rows()[0]
         self.assertEqual((r["tunnel_name"], r["status"], r["ipsec"]["remote"]), ("lab", "up", PEER))
+
+    def test_a_dead_device_is_not_asked_every_round(self):
+        self.c.fail = True
+        with self.assertRaises(OSError):
+            self.run_at(0)
+        self.assertEqual(self.run_at(6), [])                                               # 15 min, not 5
+        with self.assertRaises(OSError):
+            self.run_at(16)
+        iw.note_read(7, "R1", "OSError: unreachable")
+        self.assertEqual((iw.summary()["failed_count"], iw.summary()["failed"][0]["device"]), (1, "R1"))
+        self.c.fail = False
+        self.run_at(32)
+        s = iw.summary()
+        self.assertEqual((s["routers_read"], s["with_tunnels"], s["failed_count"]), (1, 1, 0))
+        n = self.c.calls
+        self.run_at(37)
+        self.assertGreater(self.c.calls, n)                                                # known tunnels: every 5 min
+
+    def test_real_policy_output_is_read(self):
+        # the fields of /ip ipsec policy print detail on RouterOS 7.25, values as the API library casts them
+        base = {"peer": "lab", "tunnel": True, "group": "default", "src-address": "10.1.0.5/32", "src-port": "any", "dst-address": "10.2.0.12/32",
+                "dst-port": "any", "protocol": "all", "action": "encrypt", "level": "unique", "ipsec-protocols": "esp", "sa-src-address": US,
+                "sa-dst-address": PEER, "proposal": "lab", "ph2-count": 0, "ph2-state": "no-phase2", "disabled": False}
+        seen = iw.read([base, {**base, "invalid": True}, {**base, "disabled": True}], ACTIVE, [])
+        self.assertEqual([(x["name"], x["up"], x["why"], len(x["policies"])) for x in seen], [("lab", False, "phase2", 1)])
 
     def test_settings_from_central(self):
         self.run_at(0)

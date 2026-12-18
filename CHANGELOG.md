@@ -2,6 +2,12 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.97.1 — 2026-12-18
+- IPsec watch: the tunnels are read before the hourly scan of all devices, routers with known tunnels first. At a site with many dead addresses the first reading waited behind that scan.
+  - A device that cannot be read and has no known tunnel is asked again after 15 minutes, not after 5.
+  - MCP `clients_overview` has `ipsec_check`: routers read, routers with tunnels, and the routers that could not be read with the error. Until now a failed read was only in the agent's own log and looked the same as "no tunnels".
+  - 2 new tests.
+
 ## 3.97 — 2026-12-18
 - Site-to-site IPsec tunnels are watched for traffic, not only for being up (`services/ipsec_watch.py`).
   - Seen in production: a tunnel stayed established for days while nothing passed through it, and nothing alerted. Only phase 1 was looked at, once an hour, and a peer that left the router's active list never became "down".

@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Tuple
 
 CHECK_MIN = max(2, int(os.environ.get("MIKROTIK_IPSEC_CHECK_MIN", "5")))
 DISCOVER_MIN = 60                       # a router without site-to-site policies is asked again this often
+RETRY_MIN = 15                          # a router that could not be read and has no known tunnel (a dead address, no login)
 DOWN_CHECKS = 2
 STALL_CHECKS = 3
 IDLE_MIN_DEFAULT = 120
@@ -225,6 +226,23 @@ def row(data: dict, key: str, device_id: int, device_name: str, seen: dict) -> d
 
 _next: Dict[int, float] = {}            # device id -> when it is read next
 _rows: Dict[int, List[dict]] = {}       # device id -> its rows of the last good reading
+_reads: Dict[int, dict] = {}            # device id -> {"device", "at", "ok", "error", "tunnels"} of its last reading
+
+
+def has_tunnels(device_name: str) -> bool:
+    return any(k.startswith(f"{device_name}|") for k in load()["tunnels"])
+
+
+def note_read(device_id: int, device_name: str, error: Optional[str], now: Optional[float] = None) -> None:
+    _reads[device_id] = {"device": device_name, "at": now or time.time(), "ok": error is None, "error": (error or "")[:200] or None,
+                         "tunnels": len(_rows.get(device_id) or [])}
+
+
+def summary() -> dict:
+    """What the last readings gave, for Central: without it a router that cannot be read looks like a router without tunnels."""
+    failed = [r for r in _reads.values() if not r["ok"]]
+    return {"interval_min": CHECK_MIN, "routers_read": len(_reads) - len(failed), "with_tunnels": sum(1 for r in _reads.values() if r["tunnels"]),
+            "failed": [{"device": r["device"], "error": r["error"], "at": _iso(r["at"])} for r in failed[:20]], "failed_count": len(failed)}
 
 
 async def check_device(device_id: int, device_name: str, client, now: Optional[float] = None) -> List[dict]:
@@ -232,12 +250,15 @@ async def check_device(device_id: int, device_name: str, client, now: Optional[f
     now = now or time.time()
     if now < _next.get(device_id, 0):
         return []
-    _next[device_id] = now + CHECK_MIN * 60 - 30                                # the caller comes every ~2 min: do not slip a round
+    soon = now + CHECK_MIN * 60 - 30                                            # the caller comes every ~2 min: do not slip a round
+    _next[device_id] = soon if has_tunnels(device_name) else now + RETRY_MIN * 60
     policies = await client.get_ipsec_list("policy")
     if not read(policies, [], []):
         _rows.pop(device_id, None)
         _next[device_id] = now + DISCOVER_MIN * 60
+        note_read(device_id, device_name, None, now)
         return []
+    _next[device_id] = soon
     seen = read(policies, await client.get_ipsec_list("active-peers"), await client.get_ipsec_sa_traffic())
     data = load()
     events, rows = [], []
@@ -250,6 +271,7 @@ async def check_device(device_id: int, device_name: str, client, now: Optional[f
                            "remote": t["remote"], "count": 1, "detected_at": datetime.utcfromtimestamp(now).isoformat(), **extra})
     save(data)
     _rows[device_id] = rows
+    note_read(device_id, device_name, None, now)
     return events
 
 

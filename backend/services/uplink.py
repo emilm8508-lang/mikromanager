@@ -444,6 +444,12 @@ async def _build_snapshot() -> dict:
     except Exception as e:
         print(f"[uplink] tunnel status summary error: {e}")
         tunnel_status = []
+    try:
+        from services import ipsec_watch
+        ipsec_check = ipsec_watch.summary()
+    except Exception as e:
+        print(f"[uplink] ipsec summary error: {e}")
+        ipsec_check = None
 
     try:
         from services import hyperv_manage
@@ -665,6 +671,7 @@ async def _build_snapshot() -> dict:
         "windows_hosts_status": windows_hosts_status,
         "windows_manage_enabled": windows_manage_enabled,
         "tunnel_status": tunnel_status,
+        "ipsec_check": ipsec_check,
         "hyperv_status": hyperv_status,
         "firewall_status": firewall_status,
         "hostmon_status": hostmon_status,
@@ -843,6 +850,7 @@ def _build_request_body_raw(snapshot: dict) -> tuple:
             "windows_hosts_status": snapshot.get("windows_hosts_status", []),
             "windows_manage_enabled": snapshot.get("windows_manage_enabled", False),
             "tunnel_status": snapshot.get("tunnel_status", []),
+            "ipsec_check": snapshot.get("ipsec_check"),
             "hyperv_status": snapshot.get("hyperv_status", []),
             "firewall_status": snapshot.get("firewall_status", []),
             "hostmon_status": snapshot.get("hostmon_status", []),

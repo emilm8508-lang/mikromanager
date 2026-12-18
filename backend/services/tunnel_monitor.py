@@ -287,6 +287,8 @@ async def _collect_ipsec_events() -> List[dict]:
         pairs = [(d, c) for d, c in db.execute(
             select(Device, Credential).join(Credential, Device.credential_id == Credential.id)).all()
             if (d.vendor or "mikrotik").lower() == "mikrotik"]
+    # the routers known to have tunnels first, then those that answer: a site with many dead addresses must not hold them up
+    pairs.sort(key=lambda p: (not ipsec_watch.has_tunnels(p[0].identity or p[0].name or p[0].ip), not p[0].online))
     sem = asyncio.Semaphore(5)
 
     async def _one(device, cred):
@@ -299,6 +301,7 @@ async def _collect_ipsec_events() -> List[dict]:
                     ipsec_watch.check_device(device.id, device.identity or device.name or device.ip, client), timeout=25)
             except Exception as e:
                 print(f"[tunnel_monitor] ipsec check of device {device.id}: {type(e).__name__}: {e}")
+                ipsec_watch.note_read(device.id, device.identity or device.name or device.ip, f"{type(e).__name__}: {e}")
                 return []
 
     return [e for r in await asyncio.gather(*[_one(d, c) for d, c in pairs]) for e in r]
@@ -322,8 +325,8 @@ async def collect_tunnel_events() -> List[dict]:
     failed or the device was offline — same reasoning as
     edge_discovery.collect_wan_change_events: a transient miss must not be
     treated as "first seen" next time it succeeds."""
+    ipsec_events = await _collect_ipsec_events()          # before the hourly scan, which takes minutes where many devices are dead
     current = await _scan_all_tunnels()
-    ipsec_events = await _collect_ipsec_events()
 
     global _last_status
     _last_status = _with_ipsec_rows(current)

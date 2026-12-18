@@ -343,6 +343,8 @@ function t_overview(McpContext $c, array $a): array {
             'vulnerabilities' => $vul + ['last_scan' => $m['vuln_scan_last'] ?? null, 'recheck' => $m['vuln_reeval'] ?? null], 'servers' => $srv,
             'endpoint_central' => $m['endpointcentral_sync'] ?? null,
             // 3.97: site-to-site IPsec - up / down and whether traffic passes (ok, no_reply, no_outgoing, idle, none)
+            // 3.97.1: the last readings behind it - routers read, with tunnels, and those that could not be read with the error
+            'ipsec_check' => $m['ipsec_check'] ?? null,
             'ipsec_tunnels' => array_values(array_map(function ($t) {
                 return mcp_pick($t, ['device_name', 'tunnel_name', 'status', 'detail'])
                     + mcp_pick($t['ipsec'], ['remote', 'traffic', 'traffic_since', 'bytes_in', 'bytes_out', 'last_in', 'last_out', 'checked_at', 'policies']);
