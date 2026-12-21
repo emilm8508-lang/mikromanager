@@ -85,7 +85,7 @@ class Accounts(_Agent):
                 pass
         for c in ("/system/resource/print", "/system/identity/print", "/system/routerboard/print", "/log/print", "/user/active/print"):
             mc.pooled_call(key, Api, lambda api, c=c: list(api(c)))
-        self.assertEqual(agent_self.logins(), {"routers": 1, "per_hour_avg": 1.0, "max": {"ip": "192.168.2.90", "n": 1}}, "one cycle, one login")
+        self.assertEqual({k: v for k, v in agent_self.logins().items() if k != "top"}, {"routers": 1, "per_hour_avg": 1.0, "max": {"ip": "192.168.2.90", "n": 1}}, "one cycle, one login")
 
     def test_case10_the_agents_account_is_not_a_last_logon(self):
         from sqlalchemy import create_engine

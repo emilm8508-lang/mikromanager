@@ -21,6 +21,7 @@ from typing import Deque, Dict, Iterable, List, Optional, Set
 _PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "agent_self.json")
 _cache = {"at": 0.0, "addr": set()}
 _logins: Dict[str, Deque[float]] = {}
+_login_detail: Deque[tuple] = deque(maxlen=20000)      # 3.97.3: (at, ip, kind, reason, what, origin) of each login
 
 
 def settings() -> dict:
@@ -93,9 +94,40 @@ def covers(ports: Iterable[int], hour: int) -> bool:
     return True
 
 
-def note_login(ip: str, now: Optional[float] = None) -> None:
+def note_login(ip: str, now: Optional[float] = None, kind: Optional[str] = None, reason: Optional[str] = None, what: Optional[str] = None,
+               origin: Optional[str] = None) -> None:
     q = _logins.setdefault(ip, deque(maxlen=5000))
-    q.append(now or time.time())
+    t = now or time.time()
+    q.append(t)
+    if kind or reason or what or origin:
+        _login_detail.append((t, ip, kind or "?", (reason or "?")[:80], (what or "")[:80] or None, origin))
+
+
+def _top(counter: Dict[str, int], n: int) -> List[dict]:
+    return [{"key": k, "n": v} for k, v in sorted(counter.items(), key=lambda kv: -kv[1])[:n]]
+
+
+def login_detail(now: Optional[float] = None, routers: int = 5) -> List[dict]:
+    """3.97.3: the routers the agent logged in to most in the last hour, with why it logged in again (first / idle / after an error /
+    a REST request / its own connection / ssh), what it was about to read and which part of the agent asked - to find a stream of logins."""
+    now = now or time.time()
+    per: Dict[str, dict] = {}
+    for t, ip, kind, reason, what, origin in _login_detail:
+        if now - t > 3600:
+            continue
+        g = per.setdefault(ip, {"n": 0, "kinds": {}, "reasons": {}, "what": {}, "origins": {}, "times": []})
+        g["n"] += 1
+        g["times"].append(t)
+        for k, v in (("kinds", kind), ("reasons", reason), ("what", what), ("origins", origin)):
+            if v:
+                g[k][v] = g[k].get(v, 0) + 1
+    out = []
+    for ip, g in sorted(per.items(), key=lambda kv: -kv[1]["n"])[:routers]:
+        ts = sorted(g["times"])
+        gaps = sorted(b - a for a, b in zip(ts, ts[1:]))
+        out.append({"ip": ip, "n": g["n"], "kinds": g["kinds"], "typical_gap_sec": round(gaps[len(gaps) // 2]) if gaps else None,
+                    "reasons": _top(g["reasons"], 6), "what": _top(g["what"], 6), "origins": _top(g["origins"], 6)})
+    return out
 
 
 def logins(now: Optional[float] = None) -> dict:
@@ -109,7 +141,8 @@ def logins(now: Optional[float] = None) -> dict:
     if not per:
         return {"routers": 0, "per_hour_avg": 0, "max": None}
     top = max(per.items(), key=lambda kv: kv[1])
-    return {"routers": len(per), "per_hour_avg": round(sum(per.values()) / len(per), 1), "max": {"ip": top[0], "n": top[1]}}
+    return {"routers": len(per), "per_hour_avg": round(sum(per.values()) / len(per), 1), "max": {"ip": top[0], "n": top[1]},
+            "top": login_detail(now)}
 
 
 def full_rights(group: Optional[str], policy: Optional[str]) -> bool:

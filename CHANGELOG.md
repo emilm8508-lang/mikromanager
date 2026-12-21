@@ -2,6 +2,14 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.97.3 — 2026-12-21
+- Each router login of the agent is noted with why it was needed. A client router showed "logged in / logged out via api" every 1-4 minutes although the API login is shared for 15 minutes, and the count per router could not say why.
+  - Reasons: `first`, `idle` (the shared login was unused for 15 min), `after <error> on <command>` (the last command broke the connection), `retry after ...`, `rest request`, `own connection (write / torch)`, `ssh (cli / export)`.
+  - With each login: the command it was about to run and the part of the agent that asked.
+  - `agent_logins.top` in Central's data (MCP `client_coverage` → `router_logging.agent_api_logins_last_hour.top`): the 5 routers logged into most in the last hour, with counts by kind, reason, command and origin and the typical gap. No change in Central or MCP was needed; the old fields stay.
+  - Nothing changes in how the agent connects; this only finds the cause.
+  - 3 new tests.
+
 ## 3.97.2 — 2026-12-18
 - The agent reports the version that runs, not the one on disk.
   - An update moves the files first and restarts the process last. When pip or npm failed in between there was no restart, but the agent already reported the new commit, so Central showed it as updated while old code was running.

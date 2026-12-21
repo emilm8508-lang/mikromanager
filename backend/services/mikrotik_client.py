@@ -31,19 +31,35 @@ _ACCESS_LOG: "deque" = deque(maxlen=3000)
 _CLIENT_MODULES = ("services.mikrotik_client", "services.device_client", "services.cisco_client")
 
 
+def _caller(depth: int = 2) -> tuple:
+    """(origin, via): the outermost and the innermost of the agent's own modules that led to this call."""
+    chain = []                                        # innermost first: the agent's own modules that led to this call
+    try:
+        f = sys._getframe(depth)
+    except ValueError:
+        return "other", None
+    while f is not None:
+        mod = f.f_globals.get("__name__") or ""
+        if mod.startswith(("services.", "api.")) and mod not in _CLIENT_MODULES:
+            name = f"{mod.split('.', 1)[1]}.{f.f_code.co_name}"
+            if not chain or chain[-1] != name:
+                chain.append(name)
+        f = f.f_back
+    return (chain[-1] if chain else "other"), (chain[0] if len(chain) > 1 else None)
+
+
+def _note_login(ip: str, kind: str, reason: str, what: Optional[str], origin: Optional[str]) -> None:
+    """3.97.3: one real login on a router (the router logs it as "logged in ... via api / rest-api / ssh") with why it was needed."""
+    try:
+        from services import agent_self
+        agent_self.note_login(ip, kind=kind, reason=reason, what=what, origin=origin)
+    except Exception:
+        pass
+
+
 def _note_access(kind: str, ip: str, what: str) -> None:
     try:
-        chain = []                                    # innermost first: the agent's own modules that led to this call
-        f = sys._getframe(1)
-        while f is not None:
-            mod = f.f_globals.get("__name__") or ""
-            if mod.startswith(("services.", "api.")) and mod not in _CLIENT_MODULES:
-                name = f"{mod.split('.', 1)[1]}.{f.f_code.co_name}"
-                if not chain or chain[-1] != name:
-                    chain.append(name)
-            f = f.f_back
-        origin = chain[-1] if chain else "other"
-        via = chain[0] if len(chain) > 1 else None
+        origin, via = _caller(2)                     # from the caller of _note_access, as before
         _ACCESS_LOG.append({"at": datetime.utcnow(), "kind": kind, "ip": ip, "what": what, "origin": origin, "via": via})
     except Exception:
         pass
@@ -211,28 +227,35 @@ def _pool_reap(now: float) -> None:
             try:
                 if e["api"] is not None and now - e["used"] > API_IDLE_SEC:
                     _pool_close(e)
+                    e["closed"] = "idle"
             finally:
                 e["lock"].release()
 
 
-def pooled_call(key: tuple, connect, run):
+def pooled_call(key: tuple, connect, run, what: Optional[str] = None, origin: Optional[str] = None):
     """run(api) on the shared connection of `key`, logging in with connect() only when there is none (or it went idle / broke)."""
     now = time.time()
     _pool_reap(now)
     with _pool_lock:
-        e = _pool.setdefault(key, {"api": None, "lock": threading.Lock(), "used": 0.0, "logins": 0})
+        e = _pool.setdefault(key, {"api": None, "lock": threading.Lock(), "used": 0.0, "logins": 0, "closed": None})
     with e["lock"]:
         for attempt in (0, 1):
             fresh = e["api"] is None or time.time() - e["used"] > API_IDLE_SEC
             if fresh:
+                # 3.97.3: why a new login - the first one, the shared one went idle, or the last command broke the connection (and how)
+                if attempt:
+                    reason = f"retry after {e.get('closed') or 'error'}"
+                elif e["api"] is not None or e.get("closed") == "idle":
+                    reason = "idle"
+                elif e.get("closed"):
+                    reason = f"after {e['closed']}"
+                else:
+                    reason = "first" if not e["logins"] else "reopened"
                 _pool_close(e)
                 e["api"] = connect()
                 e["logins"] += 1
-                try:
-                    from services import agent_self
-                    agent_self.note_login(key[0])               # 3.77: logins per router and hour (to Central)
-                except Exception:
-                    pass
+                e["closed"] = None
+                _note_login(key[0], "api", reason, what, origin)   # 3.77: logins per router and hour (to Central)
             try:
                 out = run(e["api"])
                 e["used"] = time.time()
@@ -240,8 +263,9 @@ def pooled_call(key: tuple, connect, run):
             except (TrapError, MultiTrapError):
                 e["used"] = time.time()                  # the router said no to the command; the connection itself is fine
                 raise
-            except Exception:
+            except Exception as x:
                 _pool_close(e)                           # broken (closed by the router, a timeout ...): never reused
+                e["closed"] = f"{type(x).__name__} on {what}" if what else type(x).__name__
                 if fresh or attempt:
                     raise
 
@@ -392,11 +416,7 @@ class MikrotikClient:
         url = f"{self._rest_base}/{path.lstrip('/')}"
         _check_auth(self.ip, self.username, self.password, "rest")
         _note_access("rest", self.ip, f"{method} {path}")
-        try:
-            from services import agent_self
-            agent_self.note_login(self.ip)                      # every REST request is a login on RouterOS (3.77)
-        except Exception:
-            pass
+        _note_login(self.ip, "rest", "rest request", f"{method} {path}", _caller()[0])   # every REST request is a login on RouterOS (3.77)
         auth = aiohttp.BasicAuth(self.username, self.password)
         ssl_ctx = ssl.create_default_context()
         ssl_ctx.check_hostname = False
@@ -496,8 +516,10 @@ class MikrotikClient:
             cmd = f"{cmd}/print"
         key = (self.ip, self.api_port, self.username, self.password)
 
+        origin = _caller()[0]
+
         def _run():
-            return pooled_call(key, _connect, lambda api: list(api(cmd)))
+            return pooled_call(key, _connect, lambda api: list(api(cmd)), what=cmd, origin=origin)
 
         try:
             out = await loop.run_in_executor(_API_EXECUTOR, _run)
@@ -691,6 +713,8 @@ class MikrotikClient:
         line). RouterOS prints failures into the output text (the exit code
         is always 0), so callers judge success from the text. Raises on SSH
         connect/auth failure."""
+        origin = _caller()[0]
+
         def _sync() -> str:
             import paramiko
             client = paramiko.SSHClient()
@@ -699,6 +723,7 @@ class MikrotikClient:
                 client.connect(self.ip, port=ssh_port, username=self.username, password=self.password,
                                 timeout=timeout_sec, banner_timeout=timeout_sec, auth_timeout=timeout_sec,
                                 look_for_keys=False, allow_agent=False)
+                _note_login(self.ip, "ssh", "ssh (cli)", (commands or [""])[0][:60], origin)
                 parts = []
                 for cmd in commands:
                     _, stdout, stderr = client.exec_command(cmd, timeout=timeout_sec)
@@ -806,6 +831,8 @@ class MikrotikClient:
         the passwords too". Raises on any SSH/auth failure — the caller
         decides how to report a device it couldn't reach, same as every
         other best-effort per-device step in that module."""
+        origin = _caller()[0]
+
         def _sync() -> str:
             import paramiko
             _check_auth(self.ip, self.username, self.password, "ssh")
@@ -819,6 +846,7 @@ class MikrotikClient:
                 except paramiko.AuthenticationException as e:
                     _mark_auth_refused(self.ip, self.username, self.password, "ssh", f"{type(e).__name__}: {e}")
                     raise
+                _note_login(self.ip, "ssh", "ssh (export)", "/export", origin)
                 _, stdout, _ = client.exec_command("/export", timeout=timeout_sec)
                 return stdout.read().decode("utf-8", errors="ignore")
             finally:
@@ -838,6 +866,7 @@ class MikrotikClient:
     async def _write_api(self, command: str, **kwargs):
         """One write command over the binary API (the fallback when REST is not available: RouterOS before 7.1, or the REST service off)."""
         loop = asyncio.get_event_loop()
+        origin = _caller()[0]
 
         def _run():
             ssl_wrapper = None
@@ -852,6 +881,7 @@ class MikrotikClient:
                     pass
                 ssl_wrapper = ctx.wrap_socket
             api = _connect_and_login(self.ip, self.username, self.password, port=self.api_port, timeout=8, ssl_wrapper=ssl_wrapper)
+            _note_login(self.ip, "api", "own connection (write)", command, origin)
             try:
                 return tuple(api(command, **kwargs))
             finally:
@@ -971,9 +1001,11 @@ class MikrotikClient:
                 raise
         loop = asyncio.get_event_loop()
         _note_access("api", self.ip, "/tool/torch")
+        origin = _caller()[0]
 
         def _run():
             api = _connect_and_login(self.ip, self.username, self.password, port=self.api_port, timeout=12, ssl_wrapper=None)
+            _note_login(self.ip, "api", "own connection (torch)", "/tool/torch", origin)
             try:
                 return list(api("/tool/torch", **params))
             finally:
