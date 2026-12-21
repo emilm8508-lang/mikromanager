@@ -107,7 +107,7 @@ def _top(counter: Dict[str, int], n: int) -> List[dict]:
     return [{"key": k, "n": v} for k, v in sorted(counter.items(), key=lambda kv: -kv[1])[:n]]
 
 
-def login_detail(now: Optional[float] = None, routers: int = 10) -> List[dict]:
+def login_detail(now: Optional[float] = None, routers: int = 40) -> List[dict]:
     """3.97.3: the routers the agent logged in to most in the last hour, with why it logged in again (first / idle / after an error /
     a REST request / its own connection / ssh), what it was about to read and which part of the agent asked - to find a stream of logins."""
     now = now or time.time()
@@ -122,11 +122,12 @@ def login_detail(now: Optional[float] = None, routers: int = 10) -> List[dict]:
             if v:
                 g[k][v] = g[k].get(v, 0) + 1
     out = []
-    for ip, g in sorted(per.items(), key=lambda kv: -kv[1]["n"])[:routers]:
+    for i, (ip, g) in enumerate(sorted(per.items(), key=lambda kv: -kv[1]["n"])[:routers]):
+        k = 6 if i < 10 else 3                           # 3.97.5: every router (a client has ~25), the detail shorter after the first 10
         ts = sorted(g["times"])
         gaps = sorted(b - a for a, b in zip(ts, ts[1:]))
         out.append({"ip": ip, "n": g["n"], "kinds": g["kinds"], "typical_gap_sec": round(gaps[len(gaps) // 2]) if gaps else None,
-                    "reasons": _top(g["reasons"], 6), "what": _top(g["what"], 6), "origins": _top(g["origins"], 6), **_api_state(ip)})
+                    "reasons": _top(g["reasons"], k), "what": _top(g["what"], k), "origins": _top(g["origins"], k), **_api_state(ip)})
     return out
 
 

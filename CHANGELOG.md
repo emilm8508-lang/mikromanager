@@ -2,6 +2,10 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.97.5 — 2026-12-21
+- The login summary (`agent_logins.top`) covers every router the agent logged in to in the last hour, up to 40 (before: 10). After the first 10, reasons, commands and origins are cut to 3 each. With 10, the router being investigated was just below the cut.
+  - Readings after 3.97.4 at a client: on all 10 routers logged into most, the API did not answer the agent (connection refused or timeout), so every read went to REST, a login of its own, up to 116 an hour on one router. The fix is on the routers: the `api` service enabled for the agent's address.
+
 ## 3.97.4 — 2026-12-21
 - The login summary (`agent_logins.top`) covers 10 routers and says for each whether reads go to REST and why: `rest_first`, `api_error`, `api_error_at`.
   - First readings after 3.97.3 at a client: every login on the 5 routers logged into most was a REST request (up to 55 an hour on one router). The agent turns to REST for 30 minutes after an API read fails, and each REST request is a login of its own on RouterOS. The API's error was not kept, so it was not known why the API failed.
