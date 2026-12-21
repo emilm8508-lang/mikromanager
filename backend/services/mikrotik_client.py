@@ -276,6 +276,14 @@ def pooled_call(key: tuple, connect, run, what: Optional[str] = None, origin: Op
 _API_GOOD: dict = {}                     # ip -> time of the last read that worked over the API
 _API_BAD: dict = {}                      # ip -> when the API did not answer: REST first for API_BAD_SEC
 API_BAD_SEC = 1800
+_API_ERR: dict = {}                      # 3.97.4: ip -> (when, the error) of the last API read that failed - why REST is used instead
+
+
+def api_state(ip: str) -> dict:
+    """Whether reads go to the shared API login or to REST (each REST request is a login of its own) and the last API error."""
+    e = _API_ERR.get(ip)
+    return {"rest_first": not api_preferred(ip), "api_error": e[1] if e else None,
+            "api_error_at": datetime.utcfromtimestamp(e[0]).isoformat() + "Z" if e else None}
 
 
 def api_preferred(ip: str) -> bool:
@@ -527,9 +535,10 @@ class MikrotikClient:
             _API_GOOD[self.ip] = time.time()           # the router answered (it refused the command): the API itself works
             _API_BAD.pop(self.ip, None)
             raise
-        except Exception:
+        except Exception as x:
             _API_GOOD.pop(self.ip, None)               # the API does not answer: REST first for a while
             _API_BAD[self.ip] = time.time()
+            _API_ERR[self.ip] = (time.time(), f"{type(x).__name__}: {x}"[:160])
             raise
         _API_GOOD[self.ip] = time.time()
         _API_BAD.pop(self.ip, None)

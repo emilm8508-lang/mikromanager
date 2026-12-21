@@ -107,7 +107,7 @@ def _top(counter: Dict[str, int], n: int) -> List[dict]:
     return [{"key": k, "n": v} for k, v in sorted(counter.items(), key=lambda kv: -kv[1])[:n]]
 
 
-def login_detail(now: Optional[float] = None, routers: int = 5) -> List[dict]:
+def login_detail(now: Optional[float] = None, routers: int = 10) -> List[dict]:
     """3.97.3: the routers the agent logged in to most in the last hour, with why it logged in again (first / idle / after an error /
     a REST request / its own connection / ssh), what it was about to read and which part of the agent asked - to find a stream of logins."""
     now = now or time.time()
@@ -126,8 +126,17 @@ def login_detail(now: Optional[float] = None, routers: int = 5) -> List[dict]:
         ts = sorted(g["times"])
         gaps = sorted(b - a for a, b in zip(ts, ts[1:]))
         out.append({"ip": ip, "n": g["n"], "kinds": g["kinds"], "typical_gap_sec": round(gaps[len(gaps) // 2]) if gaps else None,
-                    "reasons": _top(g["reasons"], 6), "what": _top(g["what"], 6), "origins": _top(g["origins"], 6)})
+                    "reasons": _top(g["reasons"], 6), "what": _top(g["what"], 6), "origins": _top(g["origins"], 6), **_api_state(ip)})
     return out
+
+
+def _api_state(ip: str) -> dict:
+    """3.97.4: REST first (and why: the last API error) - every REST request is a login on RouterOS, the API login is shared."""
+    try:
+        from services import mikrotik_client
+        return mikrotik_client.api_state(ip)
+    except Exception:
+        return {}
 
 
 def logins(now: Optional[float] = None) -> dict:

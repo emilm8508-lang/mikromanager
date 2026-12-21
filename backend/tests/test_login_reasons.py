@@ -86,5 +86,27 @@ class Reasons(unittest.TestCase):
         self.assertEqual(agent_self.logins()["routers"], 3)
 
 
+    def test_rest_first_with_the_api_error(self):
+        """3.97.4: sanmed's top routers were read only over REST (a login per request); the summary says why - the API's last error."""
+        import asyncio
+        c = mc.MikrotikClient("10.9.9.4", "u", "p")
+
+        async def run():
+            def boom(*a, **k):
+                raise ConnectionRefusedError("refused")
+            old = mc._connect_and_login
+            mc._connect_and_login = boom
+            try:
+                with self.assertRaises(ConnectionRefusedError):
+                    await c.api_command("/log")
+            finally:
+                mc._connect_and_login = old
+        asyncio.run(run())
+        self.addCleanup(lambda: (mc._API_BAD.pop("10.9.9.4", None), mc._API_ERR.pop("10.9.9.4", None)))
+        agent_self.note_login("10.9.9.4", kind="rest", reason="rest request", what="GET log")
+        top = agent_self.logins()["top"][0]
+        self.assertTrue(top["rest_first"])
+        self.assertEqual(top["api_error"], "ConnectionRefusedError: refused")
+
 if __name__ == "__main__":
     unittest.main()
