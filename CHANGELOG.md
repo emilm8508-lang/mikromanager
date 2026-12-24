@@ -2,6 +2,13 @@
 
 Numer wersji agenta (`agent_version`) i krótki opis co zostało dodane, poprawione lub zmienione w każdym wydaniu. Wersja bieżąca to najwyższy numer na górze listy.
 
+## 3.97.6 — 2026-12-24
+- Reads of big tables get a 30 s timeout on the shared API connection instead of 8 s: bridge hosts, ARP, DHCP leases, log, address lists, routes, connections.
+  - Seen at a client router (from the login reasons of 3.97.3): every login was "retry after TimeoutError on /interface/bridge/host/print", 23 an hour. The bridge host table took over 8 s now and then, the shared connection was closed as broken and the agent logged in again at once. That was the "logged out / logged in via api" pair in the same second every 1-4 minutes in the router's log.
+  - The timeout goes back to 8 s after the read.
+  - `api_error` in the login summary names the API port and the command.
+  - 1 new test; 377 tests pass.
+
 ## 3.97.5 — 2026-12-21
 - The login summary (`agent_logins.top`) covers every router the agent logged in to in the last hour, up to 40 (before: 10). After the first 10, reasons, commands and origins are cut to 3 each. With 10, the router being investigated was just below the cut.
   - Readings after 3.97.4 at a client: on all 10 routers logged into most, the API did not answer the agent (connection refused or timeout), so every read went to REST, a login of its own, up to 116 an hour on one router. The fix is on the routers: the `api` service enabled for the agent's address.

@@ -276,6 +276,31 @@ def pooled_call(key: tuple, connect, run, what: Optional[str] = None, origin: Op
 _API_GOOD: dict = {}                     # ip -> time of the last read that worked over the API
 _API_BAD: dict = {}                      # ip -> when the API did not answer: REST first for API_BAD_SEC
 API_BAD_SEC = 1800
+# 3.97.6: reads of big tables get longer than the 8 s socket timeout of a login. Seen at sanmed R1: /interface/bridge/host/print ran over
+# 8 s every few minutes, the shared connection was closed as broken and the agent logged in again at once - 23 "logged out / logged in
+# via api" pairs an hour. They get SLOW_READ_SEC on the shared connection; the rest keep the 8 s.
+SLOW_READ_SEC = 30.0
+_SLOW_READS = ("/interface/bridge/host/", "/ip/arp/", "/ip/dhcp-server/lease/", "/log/", "/ip/firewall/address-list/", "/ip/route/",
+               "/ip/firewall/connection/")
+
+
+def _run_read(api, cmd: str) -> list:
+    """list(api(cmd)) with the socket timeout raised for a big table and put back afterwards."""
+    sock = getattr(getattr(getattr(api, "protocol", None), "transport", None), "sock", None)
+    slow = sock is not None and cmd.startswith(_SLOW_READS)
+    old = sock.gettimeout() if slow else None
+    if slow:
+        sock.settimeout(SLOW_READ_SEC)
+    try:
+        return list(api(cmd))
+    finally:
+        if slow:
+            try:
+                sock.settimeout(old)
+            except Exception:
+                pass
+
+
 _API_ERR: dict = {}                      # 3.97.4: ip -> (when, the error) of the last API read that failed - why REST is used instead
 
 
@@ -527,7 +552,7 @@ class MikrotikClient:
         origin = _caller()[0]
 
         def _run():
-            return pooled_call(key, _connect, lambda api: list(api(cmd)), what=cmd, origin=origin)
+            return pooled_call(key, _connect, lambda api: _run_read(api, cmd), what=cmd, origin=origin)
 
         try:
             out = await loop.run_in_executor(_API_EXECUTOR, _run)
@@ -538,7 +563,7 @@ class MikrotikClient:
         except Exception as x:
             _API_GOOD.pop(self.ip, None)               # the API does not answer: REST first for a while
             _API_BAD[self.ip] = time.time()
-            _API_ERR[self.ip] = (time.time(), f"{type(x).__name__}: {x}"[:160])
+            _API_ERR[self.ip] = (time.time(), f"port {self.api_port} {cmd}: {type(x).__name__}: {x}"[:200])
             raise
         _API_GOOD[self.ip] = time.time()
         _API_BAD.pop(self.ip, None)

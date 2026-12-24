@@ -106,7 +106,33 @@ class Reasons(unittest.TestCase):
         agent_self.note_login("10.9.9.4", kind="rest", reason="rest request", what="GET log")
         top = agent_self.logins()["top"][0]
         self.assertTrue(top["rest_first"])
-        self.assertEqual(top["api_error"], "ConnectionRefusedError: refused")
+        self.assertEqual(top["api_error"], "port 8728 /log/print: ConnectionRefusedError: refused")
+
+    def test_big_table_gets_a_longer_timeout_then_the_old_one_back(self):
+        """3.97.6: sanmed R1's bridge host table ran over the 8 s timeout every few minutes - a logout and a new login each time."""
+        class Sock:
+            def __init__(self):
+                self.t, self.seen = 8.0, []
+
+            def gettimeout(self):
+                return self.t
+
+            def settimeout(self, t):
+                self.t = t
+        sock = Sock()
+
+        class Fake:
+            def __init__(self):
+                self.protocol = type("P", (), {"transport": type("T", (), {"sock": sock})()})()
+
+            def __call__(self, cmd):
+                sock.seen.append((cmd, sock.t))
+                return [{}]
+        api = Fake()
+        mc._run_read(api, "/interface/bridge/host/print")
+        mc._run_read(api, "/system/resource/print")
+        self.assertEqual(sock.seen, [("/interface/bridge/host/print", mc.SLOW_READ_SEC), ("/system/resource/print", 8.0)])
+        self.assertEqual(sock.t, 8.0)
 
 if __name__ == "__main__":
     unittest.main()
